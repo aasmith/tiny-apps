@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magnetic to True Bearing Converter</title>
+    <!-- CSS Styling -->
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --border: #e5e7eb;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--primary);
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+
+        .row {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .row .form-group {
+            flex: 1;
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background-color: #1d4ed8;
+        }
+
+        button.secondary {
+            background-color: #4b5563;
+            margin-bottom: 1rem;
+        }
+        
+        button.secondary:hover {
+            background-color: #374151;
+        }
+
+        .result-box {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            display: none; /* Hidden by default */
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 1.1rem;
+        }
+
+        .highlight {
+            font-weight: bold;
+            color: var(--primary);
+            font-size: 1.25rem;
+        }
+
+        .error {
+            color: #dc2626;
+            text-align: center;
+            margin-top: 1rem;
+            display: none;
+        }
+        
+        .small-note {
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 0.25rem;
+        }
+    </style>
+    
+    <!-- Load Geomagnetism Library -->
+    <script src="libs/geomagnetism.js"></script>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Bearing Converter</h1>
+
+        <button type="button" class="secondary" id="getLocationBtn">📍 Use My Current Location</button>
+
+        <form id="calcForm">
+            <div class="form-group">
+                <label for="magBearing">Magnetic Bearing (°)</label>
+                <input type="number" id="magBearing" min="0" max="360" step="0.1" required placeholder="e.g. 180">
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label for="lat">Latitude</label>
+                    <input type="number" id="lat" step="any" required placeholder="DD.dddd">
+                </div>
+                <div class="form-group">
+                    <label for="lon">Longitude</label>
+                    <input type="number" id="lon" step="any" required placeholder="DD.dddd">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label for="date">Date</label>
+                    <input type="date" id="date">
+                </div>
+                <div class="form-group">
+                    <label for="alt">Altitude (ft)</label>
+                    <input type="number" id="alt" value="0">
+                </div>
+            </div>
+
+            <button type="submit">Calculate True Bearing</button>
+        </form>
+
+        <div id="errorMessage" class="error"></div>
+
+        <div id="results" class="result-box">
+            <div class="result-item">
+                <span>Declination:</span>
+                <span id="resDeclination" style="font-weight:bold;">--</span>
+            </div>
+            <hr style="border: 0; border-top: 1px solid #bfdbfe; margin: 10px 0;">
+            <div class="result-item">
+                <span>True Bearing:</span>
+                <span id="resTrueBearing" class="highlight">--</span>
+            </div>
+            <div class="small-note">Formula: Magnetic + Declination = True</div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Initialize Default Values
+            const dateInput = document.getElementById('date');
+            const today = new Date().toISOString().split('T')[0];
+            dateInput.value = today;
+
+            // 2. Elements
+            const form = document.getElementById('calcForm');
+            const btnLocation = document.getElementById('getLocationBtn');
+            const resultBox = document.getElementById('results');
+            const errorBox = document.getElementById('errorMessage');
+
+            // 3. Geolocation Handler
+            btnLocation.addEventListener('click', () => {
+                if (!navigator.geolocation) {
+                    showError("Geolocation is not supported by your browser.");
+                    return;
+                }
+                btnLocation.textContent = "Locating...";
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        document.getElementById('lat').value = position.coords.latitude.toFixed(5);
+                        document.getElementById('lon').value = position.coords.longitude.toFixed(5);
+                        
+                        // If altitude is available, use it (convert meters to feet)
+                        if (position.coords.altitude) {
+                            const altFeet = position.coords.altitude * 3.28084;
+                            document.getElementById('alt').value = Math.round(altFeet);
+                        }
+                        
+                        btnLocation.textContent = "📍 Use My Current Location";
+                        errorBox.style.display = 'none';
+                    },
+                    (error) => {
+                        showError("Unable to retrieve location. Please enter manually.");
+                        btnLocation.textContent = "📍 Use My Current Location";
+                    }
+                );
+            });
+
+            // 4. Calculation Handler
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                errorBox.style.display = 'none';
+                resultBox.style.display = 'none';
+
+                // Check if library loaded
+                if (typeof geomagnetism === 'undefined') {
+                    showError("Library failed to load. Please check your internet connection.");
+                    return;
+                }
+
+                try {
+                    // Get Inputs
+                    const magBearing = parseFloat(document.getElementById('magBearing').value);
+                    const lat = parseFloat(document.getElementById('lat').value);
+                    const lon = parseFloat(document.getElementById('lon').value);
+                    const altFeet = parseFloat(document.getElementById('alt').value) || 0;
+                    const dateVal = document.getElementById('date').valueAsDate || new Date();
+
+                    // Validation
+                    if (isNaN(magBearing) || isNaN(lat) || isNaN(lon)) {
+                        showError("Please enter valid numbers for Bearing, Latitude, and Longitude.");
+                        return;
+                    }
+                    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+                        showError("Coordinates out of range.");
+                        return;
+                    }
+
+                    // Convert Altitude to Kilometers for the library
+                    const altKm = altFeet * 0.0003048;
+
+                    // Get Declination using Library
+                    // The geomagnetism library usually uses the World Magnetic Model
+                    const model = geomagnetism.model(dateVal);
+                    const info = model.point([lat, lon, altKm]);
+                    
+                    const declination = info.decl; // Returns degrees (East is positive, West is negative)
+
+                    // Calculate True Bearing
+                    // True = Magnetic + Declination
+                    let trueBearing = magBearing + declination;
+
+                    // Normalize to 0-360
+                    if (trueBearing < 0) trueBearing += 360;
+                    if (trueBearing >= 360) trueBearing -= 360;
+
+                    // Display Results
+                    const declDirection = declination >= 0 ? "E" : "W";
+                    const absDecl = Math.abs(declination).toFixed(2);
+
+                    document.getElementById('resDeclination').textContent = `${absDecl}° ${declDirection} (${declination > 0 ? '+' : ''}${declination.toFixed(2)})`;
+                    document.getElementById('resTrueBearing').textContent = `${trueBearing.toFixed(1)}°T`;
+                    
+                    resultBox.style.display = 'block';
+
+                } catch (err) {
+                    console.error(err);
+                    showError("Calculation error. Please check inputs. Error: " + err);
+                }
+            });
+
+            function showError(msg) {
+                errorBox.textContent = msg;
+                errorBox.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
