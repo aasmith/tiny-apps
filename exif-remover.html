@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Byte-Level Metadata Remover</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .drop-active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        /* Custom scrollbar for the file list */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col font-sans">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-slate-200 py-4 px-6 flex justify-between items-center z-10">
+        <div class="flex items-center gap-2">
+            <i data-lucide="image-minus" class="text-blue-600 w-6 h-6"></i>
+            <h1 class="text-xl font-bold text-slate-800 tracking-tight">Metadata Remover <span class="text-slate-400 font-normal text-sm ml-2">Byte-Level Processing</span></h1>
+        </div>
+        <a href="https://github.com/WICG/file-system-access" target="_blank" class="text-xs font-medium text-blue-600 hover:text-blue-800 flex items-center gap-1">
+            <i data-lucide="hard-drive" class="w-3 h-3"></i>
+            <span>Local File System</span>
+        </a>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-hidden flex flex-col md:flex-row">
+        
+        <!-- Drop Zone & Controls -->
+        <aside class="w-full md:w-1/3 lg:w-1/4 bg-white border-r border-slate-200 p-6 flex flex-col z-20 shadow-lg md:shadow-none">
+            
+            <div id="dropZone" class="flex-1 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center p-6 text-center transition-colors cursor-pointer hover:bg-slate-50 group min-h-[200px]">
+                <div class="bg-blue-50 p-4 rounded-full mb-4 group-hover:scale-110 transition-transform duration-200">
+                    <i data-lucide="upload" class="w-8 h-8 text-blue-600"></i>
+                </div>
+                <h3 class="font-semibold text-slate-700 mb-1">Drop images here</h3>
+                <p class="text-sm text-slate-500 mb-4">JPG, PNG & WebP</p>
+                <input type="file" id="fileInput" multiple accept="image/jpeg, image/jpg, image/png, image/webp" class="hidden">
+                <button class="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium hover:bg-slate-50 text-slate-700 transition-colors shadow-sm">
+                    Select Files
+                </button>
+            </div>
+
+            <!-- Options -->
+            <div class="mt-6 space-y-3">
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                    <label class="flex items-center gap-3 cursor-pointer">
+                        <div class="relative flex items-center">
+                            <input type="checkbox" id="convertWebP" class="peer h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                        </div>
+                        <span class="text-sm font-medium text-slate-700">Convert WebP to JPG</span>
+                    </label>
+                    <p class="text-xs text-slate-400 mt-1 ml-7">Useful for compatibility. Re-encodes image.</p>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 flex gap-2">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <p>Standard mode edits raw bytes without re-compression. Conversion mode re-encodes files.</p>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-6 space-y-3">
+                <button id="saveAllBtn" disabled class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-medium shadow-sm flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="folder-down" class="w-4 h-4"></i>
+                    <span>Save All to Folder...</span>
+                </button>
+                <button id="clearBtn" class="w-full py-2 px-4 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg text-sm font-medium transition-colors">
+                    Clear List
+                </button>
+            </div>
+        </aside>
+
+        <!-- File List -->
+        <section class="flex-1 bg-slate-50 p-6 overflow-y-auto">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex justify-between items-end mb-4">
+                    <h2 class="text-lg font-semibold text-slate-700">Queue <span id="countBadge" class="hidden ml-2 bg-slate-200 text-slate-600 text-xs py-0.5 px-2 rounded-full">0</span></h2>
+                    <span id="totalSavedSize" class="text-xs font-mono text-slate-400"></span>
+                </div>
+                
+                <div id="fileList" class="space-y-3">
+                    <!-- Empty State -->
+                    <div id="emptyState" class="text-center py-20">
+                        <div class="inline-block p-4 rounded-full bg-slate-200/50 mb-4">
+                            <i data-lucide="image" class="w-8 h-8 text-slate-400"></i>
+                        </div>
+                        <p class="text-slate-500 font-medium">No files added yet</p>
+                        <p class="text-slate-400 text-sm mt-1">Drag and drop JPG, PNG, or WebP files</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Toast/Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-800 text-white px-4 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-3 z-50">
+        <i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
+        <span id="toastMsg" class="text-sm font-medium">Operation successful</span>
+    </div>
+
+    <script>
+        // --- Icons ---
+        lucide.createIcons();
+
+        // --- State ---
+        let filesQueue = []; // Objects: { id, file, originalBuffer, processedBlob, originalSize, newSize, status, isConverted }
+
+        // --- DOM Elements ---
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileListEl = document.getElementById('fileList');
+        const emptyState = document.getElementById('emptyState');
+        const saveAllBtn = document.getElementById('saveAllBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const countBadge = document.getElementById('countBadge');
+        const totalSavedSize = document.getElementById('totalSavedSize');
+        const convertCheckbox = document.getElementById('convertWebP');
+
+        // --- Event Listeners ---
+        dropZone.addEventListener('click', (e) => {
+            // Prevent triggering if clicking options inside dropzone area (if layout changes)
+            if(e.target.tagName !== 'INPUT' && e.target.tagName !== 'LABEL') {
+                fileInput.click()
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drop-active');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drop-active');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drop-active');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        clearBtn.addEventListener('click', () => {
+            filesQueue = [];
+            renderList();
+            updateSummary();
+        });
+
+        saveAllBtn.addEventListener('click', saveAllFiles);
+
+        // --- Core Logic: Processing ---
+
+        async function handleFiles(fileList) {
+            const validFiles = Array.from(fileList).filter(f => {
+                const name = f.name.toLowerCase();
+                return f.type === "image/jpeg" || name.endsWith('.jpg') || name.endsWith('.jpeg') ||
+                       f.type === "image/png" || name.endsWith('.png') ||
+                       f.type === "image/webp" || name.endsWith('.webp');
+            });
+            
+            if (validFiles.length === 0 && fileList.length > 0) {
+                showToast("Supported formats: JPG, PNG, WebP", "error");
+                return;
+            }
+
+            const shouldConvertWebP = convertCheckbox.checked;
+
+            for (const file of validFiles) {
+                const id = Math.random().toString(36).substr(2, 9);
+                const isWebP = file.type === 'image/webp' || file.name.toLowerCase().endsWith('.webp');
+                
+                // Add placeholder to UI
+                const fileObj = {
+                    id,
+                    file,
+                    status: 'processing',
+                    processedBlob: null,
+                    isConverted: false
+                };
+                filesQueue.push(fileObj);
+                renderList(); 
+                
+                try {
+                    let result;
+
+                    // Special Handling for WebP Conversion
+                    if (isWebP && shouldConvertWebP) {
+                        result = await convertWebpToJpeg(file);
+                        fileObj.isConverted = true;
+                    } else {
+                        // Byte-level Stripping
+                        const buffer = await file.arrayBuffer();
+                        
+                        if (isWebP) {
+                            result = removeWebpMetadata(buffer);
+                        } else if (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')) {
+                            result = removePngMetadata(buffer);
+                        } else {
+                            result = removeJpegExif(buffer);
+                        }
+                    }
+                    
+                    fileObj.originalSize = file.size;
+                    fileObj.newSize = result.blob.size;
+                    fileObj.processedBlob = result.blob;
+                    fileObj.exifFound = result.metadataFound;
+                    fileObj.status = 'ready';
+
+                } catch (err) {
+                    console.error(err);
+                    fileObj.status = 'error';
+                    fileObj.errorMsg = err.message;
+                }
+            }
+            
+            renderList();
+            updateSummary();
+        }
+
+        /* WebP to JPEG Converter */
+        function convertWebpToJpeg(file) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                const url = URL.createObjectURL(file);
+                
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        const ctx = canvas.getContext('2d');
+                        
+                        // Fill white background because JPEG doesn't support transparency
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        
+                        ctx.drawImage(img, 0, 0);
+                        
+                        canvas.toBlob((blob) => {
+                            URL.revokeObjectURL(url);
+                            if (!blob) {
+                                reject(new Error("Conversion failed"));
+                                return;
+                            }
+                            resolve({
+                                blob: blob,
+                                metadataFound: false // Technically clean, but via conversion
+                            });
+                        }, 'image/jpeg', 0.92); // 0.92 quality
+                    } catch (e) {
+                        URL.revokeObjectURL(url);
+                        reject(e);
+                    }
+                };
+                
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error("Could not load WebP image"));
+                };
+                
+                img.src = url;
+            });
+        }
+
+        /* WebP Byte Stripper (RIFF Parser) */
+        function removeWebpMetadata(buffer) {
+            const dv = new DataView(buffer);
+            const len = buffer.byteLength;
+
+            // Header check: RIFF....WEBP
+            if (dv.getUint32(0) !== 0x52494646 || dv.getUint32(8) !== 0x57454250) {
+                throw new Error("Invalid WebP file");
+            }
+
+            const pieces = [];
+            let offset = 12; // Skip header (will reconstruct)
+            let metadataFound = false;
+
+            while (offset < len) {
+                // Read Chunk ID (4 chars)
+                const chunkId = 
+                    String.fromCharCode(dv.getUint8(offset)) +
+                    String.fromCharCode(dv.getUint8(offset+1)) +
+                    String.fromCharCode(dv.getUint8(offset+2)) +
+                    String.fromCharCode(dv.getUint8(offset+3));
+                
+                // Read Chunk Size (uint32 little-endian)
+                const chunkSize = dv.getUint32(offset + 4, true);
+                
+                // Calculate total length including padding byte for odd sizes
+                const totalChunkLen = 8 + chunkSize + (chunkSize % 2);
+
+                if (offset + totalChunkLen > len) break; // Safety break
+
+                // Metadata chunks to remove
+                if (['EXIF', 'XMP ', 'ICCP'].includes(chunkId)) {
+                    metadataFound = true;
+                } 
+                // If VP8X (Extended Header), we must clear metadata flags
+                else if (chunkId === 'VP8X') {
+                    // Copy chunk data
+                    const chunkData = buffer.slice(offset, offset + totalChunkLen);
+                    const chunkDv = new DataView(chunkData);
+                    
+                    // Flags are at offset 8 relative to chunk start (ChunkID(4) + Size(4) + Flags(4...))
+                    // Actually VP8X data starts at byte 8. The first byte of data (byte 8 relative to chunk start) contains flags.
+                    // Bits: R R I L E X A R (I=ICC, E=Exif, X=XMP)
+                    // We mask out ICC(0x20), Exif(0x08), XMP(0x04) -> mask = 0b11010011 = 0xD3 (Invert of 0x2C)
+                    let flags = chunkDv.getUint8(8);
+                    flags = flags & 0xD3; // Clear 0x20, 0x08, 0x04
+                    chunkDv.setUint8(8, flags);
+                    
+                    pieces.push(chunkData);
+                }
+                else {
+                    // Keep other chunks (VP8, VP8L, ANMF, etc.)
+                    pieces.push(buffer.slice(offset, offset + totalChunkLen));
+                }
+
+                offset += totalChunkLen;
+            }
+
+            // Reconstruct RIFF Header
+            // File size in header = Total size - 8 (RIFF + Size fields themselves excluded)
+            // Which effectively means = 'WEBP' (4) + sum of all chunks
+            const totalSize = pieces.reduce((acc, p) => acc + p.byteLength, 4);
+            
+            const header = new ArrayBuffer(12);
+            const headerDv = new DataView(header);
+            headerDv.setUint32(0, 0x52494646); // RIFF
+            headerDv.setUint32(4, totalSize, true); // File Size (Little Endian)
+            headerDv.setUint32(8, 0x57454250); // WEBP
+
+            return {
+                blob: new Blob([header, ...pieces], { type: 'image/webp' }),
+                metadataFound
+            };
+        }
+
+        /* JPEG Core Logic */
+        function removeJpegExif(arrayBuffer) {
+            const DataView = window.DataView;
+            const dv = new DataView(arrayBuffer);
+            const pieces = []; 
+            let offset = 0;
+            let metadataFound = false;
+            const len = arrayBuffer.byteLength;
+
+            if (dv.getUint16(0) !== 0xFFD8) throw new Error("Not a valid JPEG");
+
+            pieces.push(arrayBuffer.slice(0, 2)); // Keep SOI
+            offset += 2;
+
+            while (offset < len) {
+                if (dv.getUint8(offset) !== 0xFF) { offset++; continue; }
+                const marker = dv.getUint8(offset + 1);
+
+                if (marker === 0xDA) { pieces.push(arrayBuffer.slice(offset)); break; } // SOS
+                if (marker === 0xD9) { pieces.push(arrayBuffer.slice(offset, offset + 2)); break; } // EOI
+                if (marker >= 0xD0 && marker <= 0xD7) { pieces.push(arrayBuffer.slice(offset, offset + 2)); offset += 2; continue; } // RST
+                if (marker === 0xFF) { offset++; continue; } // Padding
+
+                const segmentLength = dv.getUint16(offset + 2);
+                
+                // APP1 (Exif)
+                if (marker === 0xE1 && segmentLength >= 8) {
+                    const header = String.fromCharCode(dv.getUint8(offset+4), dv.getUint8(offset+5), dv.getUint8(offset+6), dv.getUint8(offset+7));
+                    if (header === 'Exif') {
+                        metadataFound = true;
+                        offset += 2 + segmentLength;
+                        continue;
+                    }
+                }
+                pieces.push(arrayBuffer.slice(offset, offset + 2 + segmentLength));
+                offset += 2 + segmentLength;
+            }
+            return { blob: new Blob(pieces, { type: 'image/jpeg' }), metadataFound };
+        }
+
+        /* PNG Core Logic */
+        function removePngMetadata(arrayBuffer) {
+            const DataView = window.DataView;
+            const dv = new DataView(arrayBuffer);
+            const pieces = [];
+            let offset = 0;
+            let metadataFound = false;
+            const len = arrayBuffer.byteLength;
+
+            if (dv.getUint32(0) !== 0x89504E47 || dv.getUint32(4) !== 0x0D0A1A0A) throw new Error("Not a valid PNG");
+            
+            pieces.push(arrayBuffer.slice(0, 8));
+            offset += 8;
+
+            while (offset < len) {
+                const chunkLen = dv.getUint32(offset);
+                const chunkType = String.fromCharCode(dv.getUint8(offset+4), dv.getUint8(offset+5), dv.getUint8(offset+6), dv.getUint8(offset+7));
+                const totalChunkSize = chunkLen + 12;
+
+                if (['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME'].includes(chunkType)) {
+                    metadataFound = true;
+                } else {
+                    pieces.push(arrayBuffer.slice(offset, offset + totalChunkSize));
+                }
+                offset += totalChunkSize;
+                if (chunkType === 'IEND') break;
+            }
+            return { blob: new Blob(pieces, { type: 'image/png' }), metadataFound };
+        }
+
+
+        // --- File System / Saving ---
+
+        async function saveAllFiles() {
+            if (filesQueue.length === 0) return;
+
+            if (!window.showDirectoryPicker) {
+                showToast("Saving individually (Folder API not supported)", "error");
+                filesQueue.forEach(f => downloadSingle(f.id));
+                return;
+            }
+
+            try {
+                const dirHandle = await window.showDirectoryPicker();
+                let savedCount = 0;
+                const btnContent = saveAllBtn.innerHTML;
+                saveAllBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Saving...`;
+                
+                for (const item of filesQueue) {
+                    if (item.status !== 'ready') continue;
+
+                    // Construct new filename
+                    let newName = `clean_${item.file.name}`;
+                    
+                    // Handle extension change if converted
+                    if (item.isConverted) {
+                        newName = newName.substring(0, newName.lastIndexOf('.')) + '.jpg';
+                    }
+
+                    try {
+                        const fileHandle = await dirHandle.getFileHandle(newName, { create: true });
+                        const writable = await fileHandle.createWritable();
+                        await writable.write(item.processedBlob);
+                        await writable.close();
+                        item.status = 'saved';
+                        savedCount++;
+                    } catch (innerErr) {
+                        console.error("Failed to save", item.file.name, innerErr);
+                        item.status = 'error';
+                    }
+                }
+
+                saveAllBtn.innerHTML = btnContent;
+                renderList();
+                showToast(`Saved ${savedCount} files.`);
+
+            } catch (err) {
+                if (err.name !== 'AbortError') showToast(err.message, "error");
+                saveAllBtn.innerHTML = `<i data-lucide="folder-down" class="w-4 h-4"></i> Save All to Folder...`;
+            }
+        }
+
+        function downloadSingle(id) {
+            const item = filesQueue.find(f => f.id === id);
+            if (!item || !item.processedBlob) return;
+
+            let filename = `clean_${item.file.name}`;
+            if (item.isConverted) {
+                filename = filename.substring(0, filename.lastIndexOf('.')) + '.jpg';
+            }
+
+            const url = URL.createObjectURL(item.processedBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            item.status = 'saved';
+            renderList();
+        }
+
+
+        // --- Rendering ---
+
+        function renderList() {
+            fileListEl.innerHTML = '';
+            
+            if (filesQueue.length === 0) {
+                emptyState.classList.remove('hidden');
+                countBadge.classList.add('hidden');
+                saveAllBtn.disabled = true;
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            countBadge.textContent = filesQueue.length;
+            countBadge.classList.remove('hidden');
+            saveAllBtn.disabled = false;
+
+            filesQueue.forEach(item => {
+                const el = document.createElement('div');
+                el.className = "bg-white rounded-lg border border-slate-200 p-4 flex items-center gap-4 shadow-sm transition-all hover:shadow-md";
+                
+                // Icon
+                let icon = `<div class="p-2 bg-blue-50 rounded-lg"><i data-lucide="image" class="w-5 h-5 text-blue-500"></i></div>`;
+                if(item.status === 'processing') icon = `<div class="p-2 bg-slate-100 rounded-lg"><i data-lucide="loader-2" class="w-5 h-5 text-slate-500 animate-spin"></i></div>`;
+                if(item.status === 'saved') icon = `<div class="p-2 bg-green-50 rounded-lg"><i data-lucide="check" class="w-5 h-5 text-green-500"></i></div>`;
+                if(item.status === 'error') icon = `<div class="p-2 bg-red-50 rounded-lg"><i data-lucide="alert-circle" class="w-5 h-5 text-red-500"></i></div>`;
+
+                // Badges
+                let badges = '';
+                if (item.status === 'ready' || item.status === 'saved') {
+                    if (item.isConverted) {
+                        badges = `<span class="text-[10px] uppercase font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded">Converted to JPG</span>`;
+                    } else if (item.exifFound) {
+                        badges = `<span class="text-[10px] uppercase font-bold text-amber-600 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded">Metadata Removed</span>`;
+                    } else {
+                        badges = `<span class="text-[10px] uppercase font-bold text-slate-400 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">Clean</span>`;
+                    }
+                }
+
+                // Size Info
+                const savedBytes = item.originalSize - item.newSize;
+                let sizeDisplay = '';
+                
+                if (item.status === 'processing') {
+                    sizeDisplay = `<div class="text-xs text-slate-400 mt-1">Processing...</div>`;
+                } else if (item.status === 'error') {
+                    sizeDisplay = `<div class="text-xs text-red-500 mt-1">${item.errorMsg || 'Error processing file'}</div>`;
+                } else {
+                    const savedText = savedBytes > 0 
+                        ? `<span class="text-green-600 bg-green-50 px-1.5 py-0.5 rounded ml-1">-${formatBytes(savedBytes)}</span>`
+                        : (savedBytes < 0 ? `<span class="text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded ml-1">+${formatBytes(Math.abs(savedBytes))}</span>` : '');
+                        
+                    sizeDisplay = `
+                       <div class="flex items-center gap-2 text-xs font-mono mt-1">
+                         <span class="text-slate-400 line-through">${formatBytes(item.originalSize)}</span>
+                         <span class="text-slate-600 font-bold">${formatBytes(item.newSize)}</span>
+                         ${savedText}
+                       </div>`;
+                }
+
+                el.innerHTML = `
+                    ${icon}
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <h4 class="text-sm font-semibold text-slate-700 truncate" title="${item.file.name}">${item.file.name}</h4>
+                            ${badges}
+                        </div>
+                        ${sizeDisplay}
+                    </div>
+                    <button onclick="removeFile('${item.id}')" class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Remove">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                `;
+                fileListEl.appendChild(el);
+            });
+            
+            lucide.createIcons();
+        }
+
+        function updateSummary() {
+            const savedTotal = filesQueue.reduce((acc, curr) => {
+                if (curr.newSize && !curr.isConverted) return acc + (curr.originalSize - curr.newSize);
+                return acc;
+            }, 0);
+            
+            if (savedTotal > 0) {
+                totalSavedSize.textContent = `Total Savings: ${formatBytes(savedTotal)}`;
+            } else {
+                totalSavedSize.textContent = '';
+            }
+        }
+
+        function removeFile(id) {
+            filesQueue = filesQueue.filter(f => f.id !== id);
+            renderList();
+            updateSummary();
+        }
+
+        function formatBytes(bytes, decimals = 1) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const icon = toast.querySelector('svg');
+            
+            toastMsg.textContent = msg;
+            if (type === 'error') {
+                icon.classList.remove('text-green-400');
+                icon.classList.add('text-red-400');
+            } else {
+                icon.classList.add('text-green-400');
+                icon.classList.remove('text-red-400');
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+        
+        window.removeFile = removeFile;
+
+    </script>
+</body>
+</html>
