@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Aural Warning Sys</title>
+    <style>
+        :root {
+            --bg-color: #0b0b0d;
+            --panel-color: #15151a;
+            --panel-border: #333;
+            --text-main: #b0b0b0;
+            --alert-red: #ff3333;
+            --alert-amber: #ffaa00;
+            --safe-green: #33ff33;
+            --btn-bg: #222226;
+            --font-stack: 'Courier New', Courier, monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-stack);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            background: var(--panel-color);
+            border: 4px solid #2a2a2a;
+            box-shadow: 0 0 40px rgba(0,0,0,0.95);
+            padding: 20px;
+            border-radius: 6px;
+        }
+
+        header {
+            border-bottom: 2px solid #333;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 { margin: 0; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 3px; color: #e0e0e0; }
+        .sub-text { font-size: 0.65rem; color: #666; letter-spacing: 1px;}
+
+        .status-light {
+            width: 24px;
+            height: 24px;
+            background-color: #220000;
+            border-radius: 50%;
+            border: 2px solid #440000;
+            box-shadow: inset 0 0 5px #000;
+            transition: background 0.05s;
+        }
+
+        .status-light.active {
+            background-color: var(--alert-red);
+            box-shadow: 0 0 20px var(--alert-red), inset 0 0 5px #fff;
+            border-color: #ff8888;
+        }
+
+        /* Oscilloscope */
+        canvas {
+            width: 100%;
+            height: 90px;
+            background: #080808;
+            border: 1px solid #333;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        /* Layout */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        @media (max-width: 800px) { .main-grid { grid-template-columns: 1fr; } }
+
+        .panel-column {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel-section {
+            background: #111;
+            border: 1px solid #2a2a2a;
+            padding: 20px 15px 15px 15px;
+            border-radius: 4px;
+            position: relative;
+        }
+        
+        .panel-label {
+            position: absolute;
+            top: -9px;
+            left: 10px;
+            background: var(--panel-color);
+            padding: 0 8px;
+            font-size: 0.7rem;
+            color: var(--alert-amber);
+            border: 1px solid #333;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .panel-label.blue { color: #44aaff; border-color: #003366; }
+        .panel-label.red { color: #ff5555; border-color: #660000; }
+
+        /* Buttons */
+        .btn-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        button {
+            background: var(--btn-bg);
+            color: var(--text-main);
+            border: 1px solid #333;
+            padding: 12px 5px;
+            font-family: var(--font-stack);
+            font-size: 0.75rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.05s;
+            border-radius: 2px;
+            position: relative;
+            overflow: hidden;
+            text-align: left;
+            padding-left: 12px;
+        }
+
+        /* Press Effect */
+        button:active, button.pressed {
+            background: #333;
+            transform: translateY(1px);
+            border-color: #888;
+            color: #fff;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
+        }
+
+        /* Status indicators on buttons */
+        button::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 3px;
+            background: #444;
+            transition: 0.2s;
+        }
+        
+        button:hover::before { background: #888; }
+        
+        /* Category Colors */
+        .aviation-btn::before { background: #44aaff; }
+        .industrial-btn::before { background: #ffaa00; }
+        .critical-btn::before { background: #ff3333; }
+
+        button:active::before, button.pressed::before {
+            background: #fff;
+            box-shadow: 0 0 10px #fff;
+        }
+
+        .btn-desc {
+            display: block;
+            font-size: 0.55rem;
+            opacity: 0.5;
+            margin-top: 3px;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        /* Manual Synth */
+        .slider-group { margin-bottom: 12px; }
+        label { display: flex; justify-content: space-between; font-size: 0.7rem; margin-bottom: 4px; color: #888; }
+        input[type=range] { width: 100%; cursor: pointer; accent-color: var(--safe-green); height: 4px; margin-top: 5px;}
+        select { 
+            width: 100%; 
+            background: #000; 
+            color: var(--safe-green); 
+            border: 1px solid #444; 
+            padding: 6px; 
+            font-family: var(--font-stack); 
+            font-size: 0.8rem;
+        }
+
+        #manualTrigger {
+            width: 100%;
+            background: #002200;
+            border: 1px solid #005500;
+            color: var(--safe-green);
+            font-weight: bold;
+            text-align: center;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        #manualTrigger:active { background: #004400; border-color: #fff; }
+
+        .val-display { color: var(--safe-green); font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>Master Warning Unit</h1>
+            <span class="sub-text">INTERACTION: PRESS AND HOLD TO ACTIVATE</span>
+        </div>
+        <div id="master-alarm" class="status-light"></div>
+    </header>
+
+    <canvas id="scope"></canvas>
+
+    <div class="main-grid">
+        
+        <!-- COLUMN 1: AVIATION -->
+        <div class="panel-column">
+            <div class="panel-section">
+                <span class="panel-label blue">FLIGHT DECK (AVIATION)</span>
+                <div class="btn-grid">
+                    <button class="aviation-btn" data-sound="overspeed">
+                        Overspeed<span class="btn-desc">Clacker / Rattle</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="stall">
+                        Stall<span class="btn-desc">Stick Shaker (Cricket)</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="ap_cavalry">
+                        AP Disco A<span class="btn-desc">Cavalry Charge</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="ap_wailer">
+                        AP Disco B<span class="btn-desc">Boeing Wailer</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="terrain">
+                        GPWS / Terrain<span class="btn-desc">"Whoop Whoop"</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="gear">
+                        Gear Horn<span class="btn-desc">Continuous Scream</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="selcal">
+                        SELCAL<span class="btn-desc">HF Radio Call</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="chord">
+                        C-Chord<span class="btn-desc">Embraer/Airbus Chime</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="ils">
+                        ILS Marker<span class="btn-desc">Outer Marker</span>
+                    </button>
+                    <button class="aviation-btn" data-sound="fire">
+                        Fire Bell<span class="btn-desc">Engine Fire Loop</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <span class="panel-label">MANUAL SYNTH</span>
+                <div class="slider-group">
+                    <label>Waveform</label>
+                    <select id="waveType">
+                        <option value="sawtooth">Sawtooth (Harsh)</option>
+                        <option value="square">Square (Buzzer)</option>
+                        <option value="triangle">Triangle (Chime)</option>
+                        <option value="sine">Sine (Pure)</option>
+                    </select>
+                </div>
+                <div class="slider-group">
+                    <label>Freq <span id="freqVal" class="val-display">800 Hz</span></label>
+                    <input type="range" id="freq" min="100" max="3000" value="800">
+                </div>
+                <div class="slider-group">
+                    <label>Pulse <span id="pulseVal" class="val-display">4 Hz</span></label>
+                    <input type="range" id="pulse" min="0" max="20" step="1" value="4">
+                </div>
+                <div class="slider-group">
+                    <label>Mod <span id="modVal" class="val-display">0</span></label>
+                    <input type="range" id="mod" min="0" max="800" value="0">
+                </div>
+                <button id="manualTrigger">GENERATE SIGNAL</button>
+            </div>
+        </div>
+
+        <!-- COLUMN 2: INDUSTRIAL / SCI-FI -->
+        <div class="panel-column">
+            <div class="panel-section">
+                <span class="panel-label red">INDUSTRIAL / CRITICAL</span>
+                <div class="btn-grid">
+                    <button class="industrial-btn" data-sound="truck">
+                        Heavy Plant<span class="btn-desc">Truck Reversing</span>
+                    </button>
+                    <button class="industrial-btn" data-sound="klaxon">
+                        Dive Klaxon<span class="btn-desc">Submarine "Ahooga"</span>
+                    </button>
+                    <button class="critical-btn" data-sound="red_alert">
+                        Red Alert<span class="btn-desc">Defense Siren</span>
+                    </button>
+                    <button class="critical-btn" data-sound="evac">
+                        Evac Siren<span class="btn-desc">Air Raid / Tornado</span>
+                    </button>
+                    <button class="industrial-btn" data-sound="turbine">
+                        Turbine Trip<span class="btn-desc">Power Down Whine</span>
+                    </button>
+                    <button class="industrial-btn" data-sound="geiger">
+                        Radiation<span class="btn-desc">Geiger Counter</span>
+                    </button>
+                    <button class="industrial-btn" data-sound="sonar">
+                        Active Sonar<span class="btn-desc">Deep Ping</span>
+                    </button>
+                    <button class="critical-btn" data-sound="flatline">
+                        Vitals Monitor<span class="btn-desc">Pulse to Flatline</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- INFO / LOG (Static for visuals) -->
+            <div class="panel-section" style="flex-grow: 1; opacity: 0.5;">
+                <span class="panel-label">SYSTEM STATUS</span>
+                <div style="font-size: 0.65rem; font-family: monospace; color: #444; line-height: 1.4;">
+                    > AUDIO ENGINE: WEB AUDIO API<br>
+                    > LATENCY: < 5ms<br>
+                    > WAVEFORMS: GENERATED REAL-TIME<br>
+                    > OUTPUT: STEREO<br>
+                    > WAITING FOR INPUT...
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // --- AUDIO SYSTEM CORE ---
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+    let masterGain;
+    let analyser;
+
+    // Trackers for active sounds to allow instant stopping
+    let nodes = [];
+    let intervals = [];
+    let timeouts = [];
+
+    const alarmLight = document.getElementById('master-alarm');
+    const canvas = document.getElementById('scope');
+    const canvasCtx = canvas.getContext('2d');
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new AudioContext();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.35; // Master Volume
+            
+            // Compressor to prevent clipping when multiple oscillators fire
+            const compressor = audioCtx.createDynamicsCompressor();
+            compressor.threshold.value = -10;
+            compressor.knee.value = 40;
+            compressor.ratio.value = 12;
+            compressor.attack.value = 0;
+            compressor.release.value = 0.25;
+
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 2048;
+
+            masterGain.connect(compressor);
+            compressor.connect(analyser);
+            analyser.connect(audioCtx.destination);
+            
+            drawOscilloscope();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function stopAll() {
+        nodes.forEach(n => { try { n.stop(); n.disconnect(); } catch(e){} });
+        nodes = [];
+        intervals.forEach(i => clearInterval(i));
+        intervals = [];
+        timeouts.forEach(t => clearTimeout(t));
+        timeouts = [];
+        alarmLight.classList.remove('active');
+    }
+
+    // --- PRESET ROUTING ---
+
+    function playSound(type) {
+        initAudio();
+        stopAll();
+        alarmLight.classList.add('active');
+
+        switch(type) {
+            // AVIATION
+            case 'overspeed':   s_overspeed(); break;
+            case 'stall':       s_stall(); break;
+            case 'ap_cavalry':  s_ap_cavalry(); break;
+            case 'ap_wailer':   s_ap_wailer(); break;
+            case 'terrain':     s_terrain(); break;
+            case 'gear':        s_gear(); break;
+            case 'selcal':      s_selcal(); break;
+            case 'chord':       s_chord(); break;
+            case 'ils':         s_ils(); break;
+            case 'fire':        s_fire(); break;
+            
+            // INDUSTRIAL
+            case 'truck':       s_truck(); break;
+            case 'klaxon':      s_klaxon(); break;
+            case 'red_alert':   s_red_alert(); break;
+            case 'evac':        s_evac(); break;
+            case 'turbine':     s_turbine(); break;
+            case 'geiger':      s_geiger(); break;
+            case 'sonar':       s_sonar(); break;
+            case 'flatline':    s_flatline(); break;
+            
+            // MANUAL
+            case 'manual':      s_manual(); break;
+        }
+    }
+
+    // --- GENERATOR FUNCTIONS ---
+
+    // 1. Overspeed (Clacker)
+    function s_overspeed() {
+        const loop = setInterval(() => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.value = 800;
+            g.gain.setValueAtTime(0.8, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.06);
+        }, 110);
+        intervals.push(loop);
+    }
+
+    // 2. Stall (Stick Shaker)
+    function s_stall() {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 700;
+        
+        const lfo = audioCtx.createOscillator();
+        lfo.type = 'square';
+        lfo.frequency.value = 16; 
+        const lfoG = audioCtx.createGain();
+        lfoG.gain.value = 250;
+
+        lfo.connect(lfoG); lfoG.connect(osc.frequency);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(); lfo.start();
+        nodes.push(osc, lfo, g, lfoG);
+    }
+
+    // 3. AP Cavalry Charge (Triangle Tri-tone)
+    function s_ap_cavalry() {
+        let i = 0;
+        const tones = [550, 440, 550, 440];
+        const note = () => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = tones[i % 4];
+            g.gain.setValueAtTime(0, audioCtx.currentTime);
+            g.gain.linearRampToValueAtTime(0.8, audioCtx.currentTime + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+            i++;
+        };
+        note();
+        intervals.push(setInterval(note, 350));
+    }
+
+    // 4. AP Wailer (Boeing Style Siren)
+    function s_ap_wailer() {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine'; // Smoother than sawtooth
+        
+        const lfo = audioCtx.createOscillator();
+        lfo.type = 'triangle';
+        lfo.frequency.value = 2; // Slow wail
+        const lfoG = audioCtx.createGain();
+        lfoG.gain.value = 200; // Depth
+
+        osc.frequency.value = 600;
+        
+        lfo.connect(lfoG); lfoG.connect(osc.frequency);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(); lfo.start();
+        nodes.push(osc, lfo, g, lfoG);
+    }
+
+    // 5. C-Chord (Pleasant Chime)
+    function s_chord() {
+        // C Major (C5, E5, G5)
+        const freqs = [523.25, 659.25, 783.99];
+        
+        const playChord = () => {
+            freqs.forEach(f => {
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = f;
+                g.gain.setValueAtTime(0, audioCtx.currentTime);
+                g.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.05);
+                g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.5);
+                osc.connect(g); g.connect(masterGain);
+                osc.start(); osc.stop(audioCtx.currentTime + 1.6);
+            });
+        };
+        playChord();
+        intervals.push(setInterval(playChord, 1800));
+    }
+
+    // 6. Truck Reversing
+    function s_truck() {
+        const beep = () => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.value = 1000;
+            g.gain.setValueAtTime(0.6, audioCtx.currentTime);
+            g.gain.setValueAtTime(0.6, audioCtx.currentTime + 0.3);
+            g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.31);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+        };
+        beep();
+        intervals.push(setInterval(beep, 600));
+    }
+
+    // 7. Dive Klaxon (AHOOGA)
+    function s_klaxon() {
+        const cycle = () => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+            
+            osc.type = 'sawtooth';
+            filter.type = 'bandpass';
+            filter.Q.value = 1;
+
+            const t = audioCtx.currentTime;
+            
+            // Pitch Envelope: Rise fast, fall slow
+            osc.frequency.setValueAtTime(150, t);
+            osc.frequency.linearRampToValueAtTime(400, t + 0.4); // AH
+            osc.frequency.linearRampToValueAtTime(120, t + 1.2); // OOGA
+
+            // Filter follows pitch to create vowel sound
+            filter.frequency.setValueAtTime(200, t);
+            filter.frequency.linearRampToValueAtTime(600, t + 0.4);
+            filter.frequency.linearRampToValueAtTime(150, t + 1.2);
+
+            // Volume Envelope
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.8, t + 0.3);
+            g.gain.linearRampToValueAtTime(0, t + 1.3);
+
+            osc.connect(filter);
+            filter.connect(g);
+            g.connect(masterGain);
+            osc.start();
+            osc.stop(t + 1.4);
+        };
+        cycle();
+        intervals.push(setInterval(cycle, 1500));
+    }
+
+    // 8. Red Alert (Rising Shield Alarm)
+    function s_red_alert() {
+        const cycle = () => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            
+            const t = audioCtx.currentTime;
+            osc.frequency.setValueAtTime(500, t);
+            osc.frequency.linearRampToValueAtTime(900, t + 0.8);
+            
+            g.gain.setValueAtTime(0.5, t);
+            g.gain.setValueAtTime(0.5, t + 0.8);
+            g.gain.linearRampToValueAtTime(0, t + 0.85);
+
+            osc.connect(g); g.connect(masterGain);
+            osc.start(); osc.stop(t + 0.9);
+        };
+        cycle();
+        intervals.push(setInterval(cycle, 1000));
+    }
+
+    // 9. Evac Siren (Slow Rise/Fall)
+    function s_evac() {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        
+        const lfo = audioCtx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.2; // Very slow (5 seconds per cycle)
+        const lfoG = audioCtx.createGain();
+        lfoG.gain.value = 300; 
+
+        osc.frequency.value = 500;
+        
+        lfo.connect(lfoG); lfoG.connect(osc.frequency);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(); lfo.start();
+        nodes.push(osc, lfo, g, lfoG);
+    }
+
+    // 10. Turbine Trip (Spin down)
+    function s_turbine() {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(3000, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 3);
+        
+        g.gain.setValueAtTime(0.5, audioCtx.currentTime);
+        g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 3);
+
+        osc.connect(g); g.connect(masterGain);
+        osc.start(); osc.stop(audioCtx.currentTime + 3.1);
+        
+        // Loop it with a delay to simulate restart attempts or just repeat
+        intervals.push(setInterval(() => {
+            if(audioCtx.state === 'running') s_turbine(); // Recursive-ish restart
+        }, 3500));
+    }
+
+    // 11. Flatline
+    function s_flatline() {
+        // Play a few heartbeats then flatline
+        let beatCount = 0;
+        const beat = () => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 1200;
+            
+            if (beatCount < 3) {
+                // Beep
+                g.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+                
+                timeouts.push(setTimeout(beat, 800));
+                beatCount++;
+            } else {
+                // Flatline
+                g.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                osc.start();
+                nodes.push(osc, g); // Keep running
+            }
+            osc.connect(g); g.connect(masterGain);
+        };
+        beat();
+    }
+
+    // Standard copies
+    function s_terrain() {
+         const cycle = () => {
+            const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(800, audioCtx.currentTime + 0.35);
+            g.gain.setValueAtTime(0, audioCtx.currentTime);
+            g.gain.linearRampToValueAtTime(0.6, audioCtx.currentTime + 0.1);
+            g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.45);
+        };
+        cycle(); intervals.push(setInterval(cycle, 650));
+    }
+    function s_gear() {
+        const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.value = 2400;
+        const lfo = audioCtx.createOscillator(); lfo.frequency.value=30; 
+        const lg = audioCtx.createGain(); lg.gain.value=50;
+        lfo.connect(lg); lg.connect(osc.frequency);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(); lfo.start(); nodes.push(osc,lfo,g,lg);
+    }
+    function s_selcal() {
+        const o1 = audioCtx.createOscillator(); const o2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o1.type='sawtooth'; o2.type='sawtooth';
+        o1.frequency.value = 312.6; o2.frequency.value = 922.5;
+        g.gain.value = 0.3;
+        o1.connect(g); o2.connect(g); g.connect(masterGain);
+        o1.start(); o2.start(); nodes.push(o1,o2,g);
+    }
+    function s_ils() {
+        const cycle = () => {
+           const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+           o.type='sine'; o.frequency.value=3000;
+           g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+           g.gain.linearRampToValueAtTime(0, audioCtx.currentTime+0.15);
+           o.connect(g); g.connect(masterGain); o.start(); o.stop(audioCtx.currentTime+0.2);
+        };
+        cycle(); intervals.push(setInterval(cycle, 250));
+    }
+    function s_fire() {
+         const cycle = () => {
+            const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            osc.type='square'; osc.frequency.setValueAtTime(1600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1300, audioCtx.currentTime+0.1);
+            g.gain.setValueAtTime(0.8, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime+0.15);
+            osc.connect(g); g.connect(masterGain); osc.start(); osc.stop(audioCtx.currentTime+0.2);
+        };
+        cycle(); intervals.push(setInterval(cycle, 140));
+    }
+    function s_geiger() {
+        const bufferSize = audioCtx.sampleRate; const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0); for(let i=0; i<bufferSize; i++) data[i]=Math.random()*2-1;
+        intervals.push(setInterval(() => {
+            if(Math.random()>0.3) return;
+            const src = audioCtx.createBufferSource(); src.buffer = buffer;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.6, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime+0.02);
+            src.connect(g); g.connect(masterGain); src.start();
+        }, 50));
+    }
+    function s_sonar() {
+        const delay = audioCtx.createDelay(); delay.delayTime.value=0.5;
+        const fb = audioCtx.createGain(); fb.gain.value=0.3;
+        delay.connect(fb); fb.connect(delay); delay.connect(masterGain);
+        const cycle = () => {
+            const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            osc.type='sine'; osc.frequency.value=1100;
+            g.gain.setValueAtTime(0, audioCtx.currentTime);
+            g.gain.linearRampToValueAtTime(0.8, audioCtx.currentTime+0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.3);
+            osc.connect(g); g.connect(masterGain); g.connect(delay);
+            osc.start(); osc.stop(audioCtx.currentTime+0.4);
+        };
+        cycle(); intervals.push(setInterval(cycle, 2500));
+        nodes.push(delay, fb); // keep feedback alive
+    }
+
+    // Manual
+    function s_manual() {
+        const freq = document.getElementById('freq').value;
+        const wave = document.getElementById('waveType').value;
+        const pulse = document.getElementById('pulse').value;
+        const mod = document.getElementById('mod').value;
+
+        const playTone = (dur) => {
+            const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            osc.type = wave; osc.frequency.value = freq;
+            if(mod > 0) {
+                const lfo = audioCtx.createOscillator(); lfo.frequency.value=3; 
+                const lg = audioCtx.createGain(); lg.gain.value=mod;
+                lfo.connect(lg); lg.connect(osc.frequency); lfo.start(); nodes.push(lfo,lg);
+            }
+            osc.connect(g); g.connect(masterGain);
+            if(dur > 0) {
+                g.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+                osc.start(); osc.stop(audioCtx.currentTime + dur + 0.1);
+            } else {
+                g.gain.value=0.5; osc.start(); nodes.push(osc, g);
+            }
+        };
+
+        if(pulse > 0) {
+            const dur = (1/pulse)*0.6;
+            playTone(dur);
+            intervals.push(setInterval(() => playTone(dur), 1000/pulse));
+        } else {
+            playTone(0);
+        }
+    }
+
+
+    // --- EVENTS ---
+
+    const bind = (btn, type) => {
+        const start = (e) => { e.preventDefault(); btn.classList.add('pressed'); playSound(type); };
+        const end = (e) => { e.preventDefault(); btn.classList.remove('pressed'); stopAll(); };
+        btn.addEventListener('mousedown', start);
+        btn.addEventListener('mouseup', end);
+        btn.addEventListener('mouseleave', end);
+        btn.addEventListener('touchstart', start);
+        btn.addEventListener('touchend', end);
+    }
+
+    document.querySelectorAll('.aviation-btn, .industrial-btn, .critical-btn').forEach(btn => {
+        bind(btn, btn.dataset.sound);
+    });
+
+    const mBtn = document.getElementById('manualTrigger');
+    bind(mBtn, 'manual');
+
+    // Scope
+    function drawOscilloscope() {
+        requestAnimationFrame(drawOscilloscope);
+        if(!analyser) return;
+        const len = analyser.frequencyBinCount;
+        const data = new Uint8Array(len);
+        analyser.getByteTimeDomainData(data);
+        canvasCtx.fillStyle = '#080808';
+        canvasCtx.fillRect(0,0,canvas.width,canvas.height);
+        canvasCtx.lineWidth = 2;
+        canvasCtx.strokeStyle = '#33ff33';
+        canvasCtx.beginPath();
+        const slice = canvas.width * 1.0 / len;
+        let x = 0;
+        if(nodes.length === 0 && intervals.length === 0 && timeouts.length === 0) {
+             canvasCtx.moveTo(0, canvas.height/2); canvasCtx.lineTo(canvas.width, canvas.height/2); canvasCtx.stroke(); return;
+        }
+        for(let i=0; i<len; i++) {
+            const v = data[i]/128.0;
+            const y = v * canvas.height/2;
+            if(i===0) canvasCtx.moveTo(x,y); else canvasCtx.lineTo(x,y);
+            x+=slice;
+        }
+        canvasCtx.lineTo(canvas.width, canvas.height/2); canvasCtx.stroke();
+    }
+    
+    // UI Updates
+    document.querySelectorAll('input').forEach(i => i.addEventListener('input', e => {
+        const s = e.target.parentElement.querySelector('.val-display');
+        if(s) s.innerText = e.target.value + (e.target.id === 'freq' || e.target.id === 'pulse' ? ' Hz' : '');
+    }));
+</script>
+</body>
+</html>
