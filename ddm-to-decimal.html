@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DDM to DD Line Processor</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --text-color: #e0e0e0;
+            --accent-color: #4CAF50;
+            --secondary-bg: #2d2d2d;
+            --border-color: #444;
+            --code-font: "Menlo", "Monaco", "Consolas", monospace;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            height: 100vh;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 { margin: 0; font-size: 1.4rem; }
+        .subtitle { color: #888; font-size: 0.9rem; margin-left: 10px; }
+
+        .container {
+            display: flex;
+            flex: 1;
+            gap: 20px;
+            min-height: 0;
+        }
+
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--secondary-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 10px 15px;
+            background: rgba(0,0,0,0.2);
+            border-bottom: 1px solid var(--border-color);
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            padding: 15px;
+            resize: none;
+            font-family: var(--code-font);
+            font-size: 13px;
+            outline: none;
+            white-space: pre;
+            overflow-x: auto;
+        }
+
+        .output-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            table-layout: fixed; /* helps with text wrapping */
+        }
+
+        th, td {
+            text-align: left;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: top;
+        }
+
+        th {
+            background: rgba(0,0,0,0.3);
+            position: sticky;
+            top: 0;
+            color: #aaa;
+            font-size: 11px;
+            text-transform: uppercase;
+            z-index: 10;
+        }
+
+        /* Column widths */
+        th:nth-child(1) { width: 60%; } /* Original Line */
+        th:nth-child(2) { width: 40%; } /* Result */
+
+        td {
+            font-family: var(--code-font);
+            word-break: break-all;
+        }
+
+        .line-content {
+            color: #ccc;
+            white-space: pre-wrap;
+        }
+        
+        .result-content {
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        tr:hover { background: rgba(255,255,255,0.05); }
+
+        button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.9; }
+        button.secondary { background-color: #555; font-size: 0.8rem; padding: 4px 10px;}
+        
+        @media (max-width: 768px) {
+            .container { flex-direction: column; }
+            .panel { min-height: 40vh; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>
+            <h1>DDM Converter</h1>
+            <span class="subtitle">Maintains original lines for verification</span>
+        </div>
+        <button id="processBtn">Run Converter</button>
+    </header>
+
+    <div class="container">
+        <!-- Input -->
+        <div class="panel">
+            <div class="panel-header">
+                Input Text (Paste Here)
+                <button class="secondary" onclick="document.getElementById('input').value = '';">Clear</button>
+            </div>
+            <textarea id="input" spellcheck="false" placeholder="Paste logs, emails, or lists here.
+Example:
+Waypoint Alpha: N 45 30.5, W 122 15.2 - Check depth
+Target 2 at 45° 30.5' -122° 15.2' (verified)
+Invalid Line here
+Lat: 34 10.00 S Lon: 18 20.00 E :: Cape Town"></textarea>
+        </div>
+
+        <!-- Output -->
+        <div class="panel">
+            <div class="panel-header">
+                <span id="status">Results</span>
+                <button class="secondary" onclick="copyForExcel()">Copy for Excel (Tab Separated)</button>
+            </div>
+            <div class="output-area">
+                <table id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th>Original Line</th>
+                            <th>Decimal Degrees</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Rows -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const inputEl = document.getElementById('input');
+    const tableBody = document.querySelector('#resultsTable tbody');
+    const statusEl = document.getElementById('status');
+    const processBtn = document.getElementById('processBtn');
+
+    let processedData = [];
+
+    // Events
+    processBtn.addEventListener('click', processLines);
+    
+    // Auto-process debounce
+    let timeout = null;
+    inputEl.addEventListener('input', () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(processLines, 800);
+    });
+
+    function processLines() {
+        const rawText = inputEl.value;
+        if(!rawText.trim()) {
+            processedData = [];
+            render();
+            return;
+        }
+
+        // Split by new lines
+        const lines = rawText.split(/\r?\n/);
+        processedData = [];
+
+        lines.forEach(line => {
+            // Skip empty lines
+            if(!line.trim()) return;
+
+            const matches = extractDDMFromLine(line);
+            
+            if(matches.length > 0) {
+                // If we found coordinates, format them
+                // If multiple coordinates appear on one line, join them with " | "
+                const resultString = matches.map(m => `${m.lat}, ${m.lon}`).join(' | ');
+                
+                processedData.push({
+                    original: line.trim(),
+                    result: resultString
+                });
+            }
+        });
+
+        render();
+    }
+
+    // Regex Explanation:
+    // Matches: [Opt Dir] [Deg] [Sep] [Min] [Opt Dir] ...separator... [Opt Dir] [Deg] [Sep] [Min] [Opt Dir]
+    // Handles N/S/E/W prefixes or suffixes, and negative signs.
+    const ddmRegex = /(?:([NSns-])\s*)?(\d{1,2})[\s°:_-]+(\d{1,2}(?:\.\d+)?)['’"\s]*(?:([NSns]))?[\s,;/\\]+(?:([EWew-])\s*)?(\d{1,3})[\s°:_-]+(\d{1,2}(?:\.\d+)?)['’"\s]*(?:([EWew]))?/g;
+
+    function extractDDMFromLine(lineText) {
+        const results = [];
+        let match;
+        
+        // Reset lastIndex because we are reusing the global regex or creating new instance per line logic
+        // Safer to create a localized regex loop for the line string
+        const regex = new RegExp(ddmRegex); // Clone regex logic
+        
+        while ((match = regex.exec(lineText)) !== null) {
+            try {
+                // Group 1: Lat Pre, 2: Lat Deg, 3: Lat Min, 4: Lat Suf
+                // Group 5: Lon Pre, 6: Lon Deg, 7: Lon Min, 8: Lon Suf
+                const [full, latPre, latDeg, latMin, latSuf, lonPre, lonDeg, lonMin, lonSuf] = match;
+
+                const lat = ddmToDd(latDeg, latMin, latPre, latSuf);
+                const lon = ddmToDd(lonDeg, lonMin, lonPre, lonSuf);
+
+                // Sanity check (Lat +/- 90, Lon +/- 180)
+                if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+                    results.push({
+                        lat: lat.toFixed(6),
+                        lon: lon.toFixed(6)
+                    });
+                }
+            } catch (e) { console.error(e); }
+        }
+        return results;
+    }
+
+    function ddmToDd(degStr, minStr, preDir, sufDir) {
+        let deg = parseFloat(degStr);
+        let min = parseFloat(minStr);
+        if (isNaN(deg) || isNaN(min)) return null;
+
+        let dd = deg + (min / 60);
+
+        // Direction logic
+        // Check Prefix (e.g. -45 or S 45) or Suffix (45 S)
+        const p = (preDir || "").toUpperCase();
+        const s = (sufDir || "").toUpperCase();
+
+        if (p === '-' || p === 'S' || p === 'W' || s === 'S' || s === 'W') {
+            dd = -dd;
+        }
+        return dd;
+    }
+
+    function render() {
+        tableBody.innerHTML = '';
+        statusEl.innerText = `Results (${processedData.length} lines matched)`;
+
+        if (processedData.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="2" style="text-align:center; color:#666; padding:20px;">No coordinates found yet.</td></tr>';
+            return;
+        }
+
+        processedData.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="line-content">${escapeHtml(item.original)}</td>
+                <td class="result-content">${item.result}</td>
+            `;
+            tableBody.appendChild(tr);
+        });
+    }
+
+    function copyForExcel() {
+        if (processedData.length === 0) return;
+
+        // Build string: Original [TAB] Result [NEWLINE]
+        const textToCopy = processedData.map(d => `${d.original}\t${d.result}`).join('\n');
+
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            const btn = document.querySelector('button[onclick="copyForExcel()"]');
+            const oldText = btn.innerText;
+            btn.innerText = "Copied to Clipboard!";
+            btn.style.backgroundColor = "#2e7d32";
+            setTimeout(() => {
+                btn.innerText = oldText;
+                btn.style.backgroundColor = ""; // reset
+            }, 2000);
+        });
+    }
+
+    // Helper to prevent HTML injection from source text
+    function escapeHtml(text) {
+        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    // Init example
+    processLines();
+
+</script>
+</body>
+</html>
