@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EBNF to ANTLR4 Converter</title>
+    <style>
+        :root {
+            --bg: #f4f4f9;
+            --surface: #ffffff;
+            --primary: #6200ea;
+            --text: #333;
+            --code-bg: #2d2d2d;
+            --code-text: #f8f8f2;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+
+        h1 { margin-top: 0; font-size: 1.5rem; }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            min-height: 0; /* Required for nested flex scrolling */
+        }
+
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 10px 15px;
+            background: #eee;
+            font-weight: bold;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        textarea {
+            flex: 1;
+            resize: none;
+            border: none;
+            padding: 15px;
+            font-family: "Fira Code", "Consolas", monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            outline: none;
+            background-color: var(--code-bg);
+            color: var(--code-text);
+        }
+
+        button {
+            padding: 8px 16px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover { opacity: 0.9; }
+
+        .error-log {
+            color: #ff6b6b;
+            font-size: 0.9em;
+            padding: 10px;
+            background: #2d2d2d;
+            border-top: 1px solid #444;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h1>EBNF to ANTLR4 Converter</h1>
+        <button id="convertBtn">Convert &#8594;</button>
+    </div>
+
+    <div class="container">
+        <!-- Input Panel -->
+        <div class="panel">
+            <div class="panel-header">Input EBNF</div>
+            <textarea id="inputEBNF" spellcheck="false">
+expression ::= term { ("+" | "-") term } ;
+term       ::= factor { ("*" | "/") factor } ;
+factor     ::= number | "(" expression ")" ;
+number     ::= digit { digit } ;
+digit      ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+            </textarea>
+        </div>
+
+        <!-- Output Panel -->
+        <div class="panel">
+            <div class="panel-header">
+                Output ANTLR4
+                <button id="copyBtn" style="font-size:0.8em; padding:4px 8px; background:#444;">Copy</button>
+            </div>
+            <textarea id="outputANTLR" readonly></textarea>
+            <div id="errorLog" class="error-log"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * EBNF Configuration
+         * 
+         * EBNF syntax supported:
+         * A ::= B "c" { d } [ e ] ( f | g ) ;
+         */
+
+        const convertBtn = document.getElementById('convertBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const inputEl = document.getElementById('inputEBNF');
+        const outputEl = document.getElementById('outputANTLR');
+        const errorLog = document.getElementById('errorLog');
+
+        convertBtn.addEventListener('click', processConversion);
+        
+        copyBtn.addEventListener('click', () => {
+            outputEl.select();
+            document.execCommand('copy');
+        });
+
+        function processConversion() {
+            const ebnfRaw = inputEl.value;
+            errorLog.style.display = 'none';
+            errorLog.innerText = '';
+            
+            try {
+                // 1. Tokenize
+                const tokens = tokenize(ebnfRaw);
+                
+                // 2. Parse into AST
+                const rules = parse(tokens);
+                
+                // 3. Generate ANTLR4
+                const antlrOutput = generateANTLR(rules);
+                
+                outputEl.value = antlrOutput;
+            } catch (e) {
+                outputEl.value = "// Error occurred during conversion.";
+                errorLog.style.display = 'block';
+                errorLog.innerText = e.message;
+            }
+        }
+
+        // --- 1. Lexer ---
+
+        function tokenize(input) {
+            const tokens = [];
+            let cursor = 0;
+
+            const WHITESPACE = /\s/;
+            const IDENTIFIER = /[a-zA-Z_][a-zA-Z0-9_\-]*/; // Allow dashes in EBNF names
+            
+            while (cursor < input.length) {
+                let char = input[cursor];
+
+                // Skip whitespace
+                if (WHITESPACE.test(char)) {
+                    cursor++;
+                    continue;
+                }
+
+                // Comments (Textbook/W3C style usually (* *) or # or //)
+                // We'll support simple C-style // or shell # for convenience
+                if (char === '#' || (char === '/' && input[cursor+1] === '/')) {
+                    while (cursor < input.length && input[cursor] !== '\n') cursor++;
+                    continue;
+                }
+
+                // Strings (Single or Double quotes)
+                if (char === '"' || char === "'") {
+                    let quote = char;
+                    let start = cursor;
+                    cursor++; // skip open quote
+                    let strVal = "";
+                    while (cursor < input.length && input[cursor] !== quote) {
+                        if (input[cursor] === '\\') cursor++; // primitive escape skip
+                        strVal += input[cursor];
+                        cursor++;
+                    }
+                    if (cursor >= input.length) throw new Error("Unclosed string literal");
+                    cursor++; // skip close quote
+                    tokens.push({ type: 'STRING', value: strVal });
+                    continue;
+                }
+
+                // Operators
+                if (['{', '}', '[', ']', '(', ')', '|', ';', '.', '+', '-', '*', '?'].includes(char)) {
+                    tokens.push({ type: 'OP', value: char });
+                    cursor++;
+                    continue;
+                }
+
+                // Definition Operator (::= or =)
+                if (char === ':') {
+                    if (input.substr(cursor, 3) === '::=') {
+                        tokens.push({ type: 'DEF', value: '::=' });
+                        cursor += 3;
+                        continue;
+                    }
+                }
+                if (char === '=') {
+                    tokens.push({ type: 'DEF', value: '=' });
+                    cursor++;
+                    continue;
+                }
+
+                // Identifiers
+                if (IDENTIFIER.test(char)) {
+                    let start = cursor;
+                    while (cursor < input.length && /[a-zA-Z0-9_\-]/.test(input[cursor])) {
+                        cursor++;
+                    }
+                    tokens.push({ type: 'ID', value: input.substring(start, cursor) });
+                    continue;
+                }
+
+                throw new Error(`Unexpected character at index ${cursor}: '${char}'`);
+            }
+            return tokens;
+        }
+
+        // --- 2. Parser ---
+
+        function parse(tokens) {
+            let pos = 0;
+            const rules = [];
+
+            function peek() { return tokens[pos]; }
+            function consume() { return tokens[pos++]; }
+            function expect(type, val = null) {
+                const t = peek();
+                if (!t || t.type !== type || (val && t.value !== val)) {
+                    throw new Error(`Expected ${type} ${val || ''} but found ${t ? t.type + ' ' + t.value : 'EOF'}`);
+                }
+                return consume();
+            }
+
+            // Parse a single block (could be grouping, repetition, option, or primitive)
+            function parseElement() {
+                const t = peek();
+                if (!t) throw new Error("Unexpected End of Input inside rule");
+
+                if (t.type === 'STRING') {
+                    consume();
+                    return { type: 'literal', value: t.value };
+                }
+                
+                if (t.type === 'ID') {
+                    consume();
+                    return { type: 'identifier', value: t.value };
+                }
+
+                if (t.type === 'OP') {
+                    if (t.value === '(') {
+                        consume(); // eat (
+                        const expr = parseExpression();
+                        expect('OP', ')');
+                        return { type: 'group', content: expr };
+                    }
+                    if (t.value === '{') {
+                        consume(); // eat {
+                        const expr = parseExpression();
+                        // Support EBNF where } ends repetition
+                        expect('OP', '}'); 
+                        return { type: 'repetition', content: expr };
+                    }
+                    if (t.value === '[') {
+                        consume(); // eat [
+                        const expr = parseExpression();
+                        expect('OP', ']'); 
+                        return { type: 'option', content: expr };
+                    }
+                }
+                throw new Error(`Unexpected token in rule definition: ${t.value}`);
+            }
+
+            // A sequence is e1 e2 e3 ...
+            function parseSequence() {
+                const elements = [];
+                while (true) {
+                    const t = peek();
+                    if (!t || t.type === 'DEF' || (t.type === 'OP' && [')', ']', '}', '|', ';', '.'].includes(t.value))) {
+                        break;
+                    }
+                    elements.push(parseElement());
+                }
+                
+                if (elements.length === 0) return null; // Epsilon?
+                if (elements.length === 1) return elements[0];
+                return { type: 'sequence', list: elements };
+            }
+
+            // An expression is Seq | Seq | Seq
+            function parseExpression() {
+                const alternatives = [];
+                alternatives.push(parseSequence());
+
+                while (peek() && peek().type === 'OP' && peek().value === '|') {
+                    consume(); // eat |
+                    alternatives.push(parseSequence());
+                }
+
+                if (alternatives.length === 1) return alternatives[0];
+                return { type: 'alternatives', list: alternatives };
+            }
+
+            while (pos < tokens.length) {
+                // Rule format: LHS ::= RHS ;
+                const lhsToken = expect('ID');
+                
+                const defToken = peek();
+                if (!defToken || defToken.type !== 'DEF') {
+                    throw new Error(`Expected ::= or = after identifier ${lhsToken.value}`);
+                }
+                consume(); // eat ::=
+
+                const rhs = parseExpression();
+
+                // Check for terminator (; or .)
+                if (peek() && peek().type === 'OP' && (peek().value === ';' || peek().value === '.')) {
+                    consume();
+                }
+
+                rules.push({ name: lhsToken.value, rhs: rhs });
+            }
+
+            return rules;
+        }
+
+        // --- 3. Generator ---
+
+        function generateANTLR(rules) {
+            let output = "grammar Generated;\n\n";
+
+            // Helper to determine if a rule name looks like a lexer rule (Uppercase)
+            // In EBNF, everything is usually lowercase or mixed. 
+            // We need a strategy. Strategy: If it's pure literal definition, make it Lexer rule?
+            // Safer Strategy: Convert all input identifiers to lowercase for parser rules, 
+            // and auto-generate Lexer tokens for literals found inline.
+            
+            // However, keeping names is usually desired.
+            // ANTLR Requirement: Parser rules start Lowercase, Lexer rules start Uppercase.
+            
+            // First Phase: Analyze identifiers.
+            // For this simple single-file converter, we will:
+            // 1. Force all rule names on LHS to start with lowercase (Parser rules).
+            // 2. Be careful about literals. EBNF allows 'a' in rules. ANTLR allows 'a' in parser rules (T{x}).
+
+            function cleanId(id) {
+                // Remove dashes, they are valid in EBNF but not ANTLR names
+                let clean = id.replace(/-/g, '_');
+                // Ensure starts with lowercase for parser rules
+                return clean.charAt(0).toLowerCase() + clean.slice(1);
+            }
+
+            // Recursively print nodes
+            function printNode(node) {
+                if (!node) return "";
+
+                if (node.type === 'literal') {
+                    // Escape standard ANTLR chars if necessary
+                    return `'${node.value.replace(/'/g, "\\'")}'`;
+                }
+
+                if (node.type === 'identifier') {
+                    return cleanId(node.value);
+                }
+
+                if (node.type === 'sequence') {
+                    return node.list.map(printNode).join(' ');
+                }
+
+                if (node.type === 'alternatives') {
+                    // Wrap in parens if nested, but not if root (handled by rule)
+                    // Simplified: always join with |
+                    // For cleanliness, we might need grouping parens if mixed context, 
+                    // but our AST structure handles structure implicitly.
+                    // We only need parens if we are inside a sequence or other structure.
+                    return node.list.map(printNode).join(' | ');
+                }
+
+                if (node.type === 'group') {
+                    return '(' + printNode(node.content) + ')';
+                }
+
+                if (node.type === 'repetition') {
+                    // ANTLR repetition is ( ... )*
+                    // Check if content needs parens. `group` type adds parens, others might not.
+                    const inner = printNode(node.content);
+                    // If semantic content is complex (alternatives or sequence), wrap it
+                    if (node.content.type === 'alternatives' || node.content.type === 'sequence') {
+                        return `(${inner})*`;
+                    }
+                    if (inner.startsWith('(') && inner.endsWith(')')) return inner + '*';
+                    return `(${inner})*`;
+                }
+
+                if (node.type === 'option') {
+                    // ANTLR option is ( ... )?
+                    const inner = printNode(node.content);
+                    if (node.content.type === 'alternatives' || node.content.type === 'sequence') {
+                        return `(${inner})?`;
+                    }
+                    if (inner.startsWith('(') && inner.endsWith(')')) return inner + '?';
+                    return `(${inner})?`;
+                }
+                return "";
+            }
+
+            rules.forEach(rule => {
+                const ruleName = cleanId(rule.name);
+                let rhs = printNode(rule.rhs);
+                
+                // Pretty printing adjustment
+                output += `${ruleName}\n\t: ${rhs}\n\t;\n\n`;
+            });
+
+            // Append standard skip rule for whitespace to make it runnable
+            output += `// Standard whitespace rule (autogenerated)\nWS : [ \\t\\r\\n]+ -> skip ;\n`;
+
+            return output;
+        }
+
+        // Init with default conversion
+        processConversion();
+
+    </script>
+</body>
+</html>
