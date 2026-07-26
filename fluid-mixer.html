@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fluid Mix Calculator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      padding: 2rem 1rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .calculator {
+      background: #ffffff;
+      max-width: 700px;
+      width: 100%;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      padding: 2rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 0.25rem;
+      color: #1e293b;
+    }
+
+    p.subtitle {
+      color: #64748b;
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .config-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (max-width: 520px) {
+      .config-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    input[type="number"], input[type="text"] {
+      padding: 0.625rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+
+    input:focus {
+      border-color: #2563eb;
+    }
+
+    .mode-toggle {
+      display: flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 6px;
+    }
+
+    .mode-toggle button {
+      flex: 1;
+      padding: 0.5rem;
+      border: none;
+      background: transparent;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 4px;
+      color: #475569;
+      transition: all 0.2s;
+    }
+
+    .mode-toggle button.active {
+      background: #ffffff;
+      color: #2563eb;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .fluids-section {
+      margin-bottom: 1.5rem;
+    }
+
+    .fluid-header {
+      display: grid;
+      grid-template-columns: 1fr 110px 85px 38px;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 0.5rem;
+      padding: 0 0.25rem;
+    }
+
+    .fluid-row {
+      display: grid;
+      grid-template-columns: 1fr 110px 85px 38px;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      align-items: center;
+    }
+
+    @media (max-width: 480px) {
+      .fluid-header {
+        display: none;
+      }
+      .fluid-row {
+        grid-template-columns: 1fr 1fr 1fr 38px;
+      }
+    }
+
+    .btn-topup {
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      height: 38px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-topup:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+
+    .btn-remove {
+      background: #fee2e2;
+      color: #dc2626;
+      border: none;
+      border-radius: 6px;
+      height: 38px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 1.2rem;
+      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-remove:hover {
+      background: #fca5a5;
+    }
+
+    .btn-add {
+      width: 100%;
+      padding: 0.625rem;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      color: #2563eb;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-add:hover {
+      background: #eff6ff;
+    }
+
+    .results-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+
+    .results-card h2 {
+      font-size: 1.1rem;
+      color: #1e293b;
+      margin-bottom: 0.75rem;
+    }
+
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .results-table th, .results-table td {
+      text-align: left;
+      padding: 0.5rem 0.25rem;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .results-table th {
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .results-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .highlight-ml {
+      font-weight: 700;
+      color: #2563eb;
+    }
+
+    .warning-banner {
+      background: #fffbeb;
+      border: 1px solid #fef3c7;
+      color: #b45309;
+      padding: 0.75rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="calculator">
+  <h1>Fluid Mix Calculator</h1>
+  <p class="subtitle">Calculate exact liquid volumes (mL) using parts or percentages.</p>
+
+  <div class="config-grid">
+    <div class="form-group">
+      <label for="targetVol">Target Total Volume (mL)</label>
+      <input type="number" id="targetVol" value="500" min="0" step="any" placeholder="e.g. 500">
+    </div>
+    
+    <div class="form-group">
+      <label>Measurement Mode</label>
+      <div class="mode-toggle">
+        <button id="modePartsBtn" class="active" onclick="setMode('parts')">Parts (Ratio)</button>
+        <button id="modePctBtn" onclick="setMode('percentage')">Percentage (%)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="warningBanner" class="warning-banner"></div>
+
+  <div class="fluids-section">
+    <div class="fluid-header">
+      <span>Fluid Name</span>
+      <span id="valueHeaderLabel">Parts</span>
+      <span>Quick Fill</span>
+      <span></span>
+    </div>
+    <div id="fluidList"></div>
+    <button class="btn-add" onclick="addFluid()">+ Add Fluid</button>
+  </div>
+
+  <div class="results-card">
+    <h2>Calculated Recipe Breakdown</h2>
+    <table class="results-table">
+      <thead>
+        <tr>
+          <th>Fluid</th>
+          <th>Entered Value</th>
+          <th>Share (%)</th>
+          <th>Volume (mL)</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let mode = 'parts';
+  let fluidCounter = 0;
+
+  function setMode(newMode) {
+    mode = newMode;
+    document.getElementById('modePartsBtn').classList.toggle('active', mode === 'parts');
+    document.getElementById('modePctBtn').classList.toggle('active', mode === 'percentage');
+    document.getElementById('valueHeaderLabel').innerText = mode === 'parts' ? 'Parts' : 'Percentage (%)';
+    calculate();
+  }
+
+  function addFluid(name = '', value = '') {
+    fluidCounter++;
+    const fluidId = `fluid-${fluidCounter}`;
+    const fluidList = document.getElementById('fluidList');
+
+    const defaultName = name || `Fluid ${fluidList.children.length + 1}`;
+    const defaultValue = value !== '' ? value : (mode === 'parts' ? 1 : 0);
+
+    const row = document.createElement('div');
+    row.className = 'fluid-row';
+    row.id = fluidId;
+    row.innerHTML = `
+      <input type="text" class="fluid-name" value="${defaultName}" placeholder="Fluid Name" oninput="calculate()">
+      <input type="number" class="fluid-value" value="${defaultValue}" min="0" step="any" placeholder="0" oninput="calculate()">
+      <button class="btn-topup" onclick="topUpFluid('${fluidId}')" title="Fill up remainder to reach 100">Top Up</button>
+      <button class="btn-remove" onclick="removeFluid('${fluidId}')" title="Remove Fluid">&times;</button>
+    `;
+
+    fluidList.appendChild(row);
+    calculate();
+  }
+
+  function removeFluid(id) {
+    const row = document.getElementById(id);
+    if (row) {
+      row.remove();
+      calculate();
+    }
+  }
+
+  function topUpFluid(id) {
+    const rows = document.querySelectorAll('.fluid-row');
+    let otherSum = 0;
+
+    rows.forEach(row => {
+      if (row.id !== id) {
+        const val = parseFloat(row.querySelector('.fluid-value').value) || 0;
+        otherSum += val;
+      }
+    });
+
+    const targetTotal = 100;
+    const remainder = Math.max(0, targetTotal - otherSum);
+    const cleanRemainder = Math.round(remainder * 10000) / 10000;
+
+    const targetRow = document.getElementById(id);
+    if (targetRow) {
+      targetRow.querySelector('.fluid-value').value = cleanRemainder;
+      calculate();
+    }
+  }
+
+  function calculate() {
+    const targetVol = parseFloat(document.getElementById('targetVol').value) || 0;
+    const rows = document.querySelectorAll('.fluid-row');
+    const warningBanner = document.getElementById('warningBanner');
+    const resultsBody = document.getElementById('resultsBody');
+    
+    warningBanner.style.display = 'none';
+    warningBanner.innerHTML = '';
+
+    if (rows.length === 0) {
+      resultsBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No fluids added. Click "+ Add Fluid" to begin.</td></tr>';
+      return;
+    }
+
+    let totalInputValue = 0;
+    const items = [];
+
+    rows.forEach(row => {
+      const name = row.querySelector('.fluid-name').value.trim() || 'Unnamed Fluid';
+      const val = parseFloat(row.querySelector('.fluid-value').value) || 0;
+      totalInputValue += val;
+      items.push({ name, val });
+    });
+
+    if (mode === 'percentage' && Math.abs(totalInputValue - 100) > 0.01) {
+      warningBanner.style.display = 'block';
+      warningBanner.innerHTML = `<strong>Note:</strong> Entered percentages total <strong>${totalInputValue.toFixed(2)}%</strong> (ideal sum is 100%). Click a fluid's <strong>"Top Up"</strong> button to balance it to 100%.`;
+    }
+
+    resultsBody.innerHTML = '';
+
+    items.forEach(item => {
+      let shareFraction = 0;
+      let calculatedMl = 0;
+
+      if (mode === 'parts') {
+        shareFraction = totalInputValue > 0 ? (item.val / totalInputValue) : 0;
+        calculatedMl = targetVol * shareFraction;
+      } else {
+        shareFraction = item.val / 100;
+        calculatedMl = targetVol * shareFraction;
+      }
+
+      const formattedVal = mode === 'parts' ? item.val : `${item.val}%`;
+      const formattedPercent = (shareFraction * 100).toFixed(1) + '%';
+      const formattedMl = calculatedMl.toFixed(2);
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(item.name)}</strong></td>
+        <td>${formattedVal}</td>
+        <td>${formattedPercent}</td>
+        <td class="highlight-ml">${formattedMl} mL</td>
+      `;
+      resultsBody.appendChild(tr);
+    });
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+
+  window.onload = () => {
+    addFluid('Base Liquid', 5);
+    addFluid('Secondary Liquid', 10);
+    calculate();
+  };
+</script>
+
+</body>
+</html>
