@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battery Charge Time Calculator</title>
+  <style>
+    /* ==========================================================================
+       Design Tokens & Theme Variables (Light & Dark Mode Support)
+       ========================================================================== */
+    :root {
+      --bg-page: #f4f5f7;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8f9fa;
+      --bg-input: #ffffff;
+      --border-color: #d8dde6;
+      --border-focus: #2563eb;
+      --text-primary: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --accent-primary: #2563eb;
+      --accent-primary-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --success-color: #16a34a;
+      --success-bg: #f0fdf4;
+      --warning-color: #d97706;
+      --warning-bg: #fffbeb;
+      --danger-color: #dc2626;
+      --danger-bg: #fef2f2;
+      --bar-empty: #e5e7eb;
+      --bar-fill: #16a34a;
+      --bar-fill-low: #dc2626;
+      --bar-fill-mid: #eab308;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #0f172a;
+        --bg-surface: #1e293b;
+        --bg-subtle: #162032;
+        --bg-input: #0f172a;
+        --border-color: #334155;
+        --border-focus: #3b82f6;
+        --text-primary: #f1f5f9;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --accent-primary: #3b82f6;
+        --accent-primary-hover: #60a5fa;
+        --accent-soft: rgba(59, 130, 246, 0.14);
+        --accent-border: rgba(59, 130, 246, 0.35);
+        --success-color: #22c55e;
+        --success-bg: rgba(34, 197, 94, 0.12);
+        --warning-color: #f59e0b;
+        --warning-bg: rgba(245, 158, 11, 0.12);
+        --danger-color: #ef4444;
+        --danger-bg: rgba(239, 68, 68, 0.14);
+        --bar-empty: #334155;
+        --bar-fill: #22c55e;
+        --bar-fill-low: #ef4444;
+        --bar-fill-mid: #eab308;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    /* ==========================================================================
+       Base Reset & Typography
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    header {
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       Cards & Layout Grid
+       ========================================================================== */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin: 0 0 14px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    @media (min-width: 780px) {
+      .main-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+    }
+
+    /* ==========================================================================
+       Profile Manager Bar
+       ========================================================================== */
+    .profile-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .profile-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 auto;
+    }
+
+    .profile-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .profile-status {
+      font-size: 0.8rem;
+      color: var(--success-color);
+      font-weight: 500;
+      min-height: 1.2em;
+    }
+
+    .profile-status.error {
+      color: var(--danger-color);
+    }
+
+    /* ==========================================================================
+       Form Controls
+       ========================================================================== */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 520px) {
+      .form-grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .label-hint {
+      font-weight: 400;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      min-height: 38px;
+      padding: 7px 11px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      color: var(--text-primary);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="number"]:focus,
+    input[type="text"]:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .input-group {
+      display: flex;
+      align-items: stretch;
+    }
+
+    .input-group input {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      flex: 1;
+    }
+
+    .input-group select,
+    .input-addon {
+      width: auto;
+      min-width: 74px;
+      border-left: 0;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+      background-color: var(--bg-subtle);
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    .input-addon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      border: 1px solid var(--border-color);
+      border-left: 0;
+      border-top-right-radius: var(--radius-sm);
+      border-bottom-right-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      min-width: 44px;
+    }
+
+    /* Buttons */
+    button {
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.btn-primary {
+      background-color: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #ffffff;
+    }
+
+    button.btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-primary-hover);
+      border-color: var(--accent-primary-hover);
+    }
+
+    button.btn-danger {
+      color: var(--danger-color);
+      border-color: var(--border-color);
+    }
+
+    button.btn-danger:hover:not(:disabled) {
+      background-color: var(--danger-bg);
+      border-color: var(--danger-color);
+    }
+
+    /* Inline Save Profile Drawer */
+    .save-profile-drawer {
+      display: none;
+      width: 100%;
+      padding-top: 10px;
+      margin-top: 8px;
+      border-top: 1px solid var(--border-color);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .save-profile-drawer.open {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .save-profile-drawer input {
+      flex: 1 1 200px;
+      min-height: 36px;
+    }
+
+    /* ==========================================================================
+       Interactive Battery Scale Component
+       ========================================================================== */
+    .battery-section {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-top: 4px;
+    }
+
+    .battery-controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .pct-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pct-input-wrap input {
+      width: 84px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .bar-readout {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .battery-graphic-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      user-select: none;
+    }
+
+    @media (max-width: 767px) {
+      .battery-graphic-wrapper {
+        touch-action: none;
+      }
+    }
+
+    .battery-casing {
+      flex: 1;
+      display: flex;
+      gap: 4px;
+      padding: 6px;
+      border: 2px solid var(--text-secondary);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      min-height: 54px;
+    }
+
+    .battery-terminal {
+      width: 8px;
+      height: 24px;
+      background: var(--text-secondary);
+      border-top-right-radius: 3px;
+      border-bottom-right-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .battery-bar {
+      position: relative;
+      flex: 1;
+      min-width: 10px;
+      height: 38px;
+      background: var(--bar-empty);
+      border-radius: 4px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+
+    .battery-bar:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.14);
+    }
+
+    .battery-bar:focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
+    }
+
+    .battery-bar-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      background-color: var(--bar-fill);
+      transition: width 0.15s ease, background-color 0.2s ease;
+    }
+
+    .battery-bar-label {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      text-shadow: 0 0 4px var(--bg-surface);
+      pointer-events: none;
+    }
+
+    .battery-scale-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-top: 5px;
+      padding: 0 14px 0 4px;
+    }
+
+    /* ==========================================================================
+       Optional Specifications & Chemistry Note
+       ========================================================================== */
+    .optional-divider {
+      border: 0;
+      border-top: 1px solid var(--border-color);
+      margin: 16px 0 14px;
+    }
+
+    .chemistry-note {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      font-size: 0.81rem;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       Results Panel
+       ========================================================================== */
+    .results-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .result-card {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      background: var(--bg-subtle);
+      transition: border-color 0.15s;
+    }
+
+    .result-card.highlight {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+    }
+
+    .result-card.complete {
+      border-color: rgba(22, 163, 74, 0.35);
+      background: var(--success-bg);
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .result-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .result-target-badge {
+      font-size: 0.76rem;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .result-time {
+      font-size: 1.65rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.2;
+      margin: 4px 0;
+    }
+
+    .result-sub {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .ready-clock {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Breakdown Footer */
+    .breakdown-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      font-size: 0.81rem;
+      color: var(--text-secondary);
+    }
+
+    .breakdown-box h3 {
+      margin: 0 0 6px 0;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .breakdown-list {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .validation-banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-color);
+      color: var(--danger-color);
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .validation-banner.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Battery Charge Time Calculator</h1>
+        <p>Estimate time to full, chemistry-optimal, and next-bar charge levels</p>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         LocalStorage Profile Manager
+         ====================================================================== -->
+    <section class="profile-bar" aria-label="Device and Charger Profiles">
+      <div class="profile-group">
+        <span class="profile-label">Saved Profile:</span>
+        <select id="profileSelect" style="max-width: 240px;" aria-label="Select saved profile">
+          <option value="">— Custom / Unsaved —</option>
+        </select>
+        <button type="button" id="btnToggleSaveNew" class="btn-primary">Save As…</button>
+        <button type="button" id="btnUpdateProfile" disabled>Update</button>
+        <button type="button" id="btnDeleteProfile" class="btn-danger" disabled>Delete</button>
+      </div>
+      <div id="profileStatus" class="profile-status" role="status" aria-live="polite"></div>
+
+      <!-- Inline Drawer for Naming a New Profile -->
+      <div id="saveProfileDrawer" class="save-profile-drawer">
+        <input type="text" id="newProfileName" placeholder="Profile name (e.g., Phone + 18W Charger, 18V Drill)" maxlength="50" aria-label="New profile name" />
+        <button type="button" id="btnConfirmSaveProfile" class="btn-primary">Save Profile</button>
+        <button type="button" id="btnCancelSaveProfile">Cancel</button>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <!-- ====================================================================
+           Left Column: Inputs & Interactive Battery Scale
+           ==================================================================== -->
+      <section class="card" aria-labelledby="inputs-heading">
+        <h2 class="card-title" id="inputs-heading">
+          <span>Parameters &amp; Current State</span>
+          <button type="button" id="btnResetDefaults" style="min-height: 28px; padding: 2px 8px; font-size: 0.76rem;">Reset</button>
+        </h2>
+
+        <div class="form-grid form-grid-2">
+          <!-- Charger Output Current -->
+          <div class="field">
+            <label for="chargerAmps">
+              Charger Output Current
+              <span class="label-hint">Required</span>
+            </label>
+            <div class="input-group">
+              <input type="number" id="chargerAmps" value="2.0" min="0.01" max="500000" step="any" required />
+              <select id="chargerCurrentUnit" aria-label="Charger current unit">
+                <option value="A" selected>A</option>
+                <option value="mA">mA</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Battery Capacity -->
+          <div class="field">
+            <label for="batteryCapacity">
+              Battery Capacity
+              <span class="label-hint">Required</span>
+            </label>
+            <div class="input-group">
+              <input type="number" id="batteryCapacity" value="3000" min="1" max="1000000" step="any" required />
+              <select id="capacityUnit" aria-label="Capacity unit">
+                <option value="mAh" selected>mAh</option>
+                <option value="Ah">Ah</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Number of Bars -->
+          <div class="field">
+            <label for="numBars">
+              Scale Bar Count
+              <span class="label-hint">2–20 bars</span>
+            </label>
+            <input type="number" id="numBars" value="5" min="2" max="20" step="1" />
+          </div>
+
+          <!-- Charging Curve -->
+          <div class="field">
+            <label for="chargingCurve">
+              Charging Curve
+              <span class="label-hint">Rate model</span>
+            </label>
+            <select id="chargingCurve">
+              <option value="linear" selected>Linear (Constant Rate)</option>
+              <option value="cc-cv">CC-CV (Lithium Taper 80–100%)</option>
+              <option value="multistage">Multi-Stage (Bulk / Absorption / Trickle)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Interactive Battery Bar Scale -->
+        <div class="field" style="margin-top: 16px;">
+          <label for="currentPercent">
+            Current Charge Level
+            <span class="label-hint">Click a bar or enter % (not saved in profiles)</span>
+          </label>
+          <div class="battery-section">
+            <div class="battery-controls-top">
+              <div class="pct-input-wrap">
+                <div class="input-group">
+                  <input type="number" id="currentPercent" value="30" min="0" max="100" step="1" />
+                  <span class="input-addon">%</span>
+                </div>
+              </div>
+              <div class="bar-readout" id="barStatusText">1.5 / 5 bars</div>
+            </div>
+
+            <div class="battery-graphic-wrapper" role="group" aria-label="Interactive battery charge bars">
+              <div class="battery-casing" id="batteryCasing"></div>
+              <div class="battery-terminal" aria-hidden="true"></div>
+            </div>
+            <div class="battery-scale-ticks">
+              <span>0%</span>
+              <span id="midScaleTick">50%</span>
+              <span>100%</span>
+            </div>
+          </div>
+        </div>
+
+        <hr class="optional-divider" />
+
+        <!-- Optional Specifications -->
+        <h3 class="card-title" style="margin-bottom: 10px;">
+          <span>Optional Specifications</span>
+        </h3>
+
+        <div class="form-grid form-grid-2">
+          <!-- Charger Output Voltage -->
+          <div class="field">
+            <label for="chargerVoltage">
+              Charger Voltage
+              <span class="label-hint">Optional</span>
+            </label>
+            <div class="input-group">
+              <input type="number" id="chargerVoltage" placeholder="e.g. 5 or 9" min="0.1" max="1000" step="0.1" />
+              <span class="input-addon">V</span>
+            </div>
+          </div>
+
+          <!-- Battery Nominal Voltage -->
+          <div class="field">
+            <label for="batteryVoltage">
+              Battery Voltage
+              <span class="label-hint">Optional</span>
+            </label>
+            <div class="input-group">
+              <input type="number" id="batteryVoltage" placeholder="e.g. 3.7 or 18" min="0.1" max="1000" step="0.1" />
+              <span class="input-addon">V</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-2" style="margin-top: 14px;">
+          <!-- Battery Chemistry -->
+          <div class="field">
+            <label for="batteryChemistry">
+              Battery Chemistry
+              <span class="label-hint">Optimal &amp; storage targets</span>
+            </label>
+            <select id="batteryChemistry">
+              <option value="unspecified" selected>Generic / Unspecified (Optimal: 100%)</option>
+              <option value="li-ion">Li-ion / LiPo (Optimal: 80%)</option>
+              <option value="lifepo4">LiFePO4 / LFP (Optimal: 90%)</option>
+              <option value="nimh">NiMH / NiCd (Optimal: 100%)</option>
+              <option value="lead-acid">Lead-Acid / AGM / Gel (Optimal: 100%)</option>
+            </select>
+          </div>
+
+          <!-- Arbitrary Target Charge Level -->
+          <div class="field">
+            <label for="customTargetPercent">
+              Custom Target Level
+              <span class="label-hint">Optional (0–100%)</span>
+            </label>
+            <div class="input-group">
+              <input type="number" id="customTargetPercent" placeholder="e.g. 85" min="0" max="100" step="1" />
+              <span class="input-addon">%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chemistry-note" id="chemistryNote" style="margin-top: 10px;">
+          Generic / Unspecified: Targets a full 100% charge when no specific cell chemistry constraints are selected.
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           Right Column: Live Calculated Charge Times
+           ==================================================================== -->
+      <section class="card" aria-labelledby="results-heading">
+        <h2 class="card-title" id="results-heading">
+          <span>Estimated Charge Times</span>
+          <span id="liveClockBadge" style="font-family: var(--font-mono); font-weight: 500; font-size: 0.78rem;"></span>
+        </h2>
+
+        <div id="validationBanner" class="validation-banner" role="alert">
+          Please enter a valid positive charger current and battery capacity.
+        </div>
+
+        <div class="results-stack">
+          <!-- 1. Time to Optimal Charge -->
+          <div class="result-card" id="cardOptimal">
+            <div class="result-header">
+              <span class="result-title">Chemistry Optimal Charge</span>
+              <span class="result-target-badge" id="badgeOptimal">Target: 100%</span>
+            </div>
+            <div class="result-time" id="timeOptimal">—</div>
+            <div class="result-sub">
+              <span id="deltaOptimal">+70% remaining</span>
+              <span class="ready-clock" id="readyOptimal">Ready at —</span>
+            </div>
+          </div>
+
+          <!-- 2. Time to 100% Full Charge -->
+          <div class="result-card" id="cardFull">
+            <div class="result-header">
+              <span class="result-title">100% Full Charge</span>
+              <span class="result-target-badge">Target: 100%</span>
+            </div>
+            <div class="result-time" id="timeFull">—</div>
+            <div class="result-sub">
+              <span id="deltaFull">+70% remaining</span>
+              <span class="ready-clock" id="readyFull">Ready at —</span>
+            </div>
+          </div>
+
+          <!-- 3. Time to +1 Whole Full Bar -->
+          <div class="result-card" id="cardNextBar">
+            <div class="result-header">
+              <span class="result-title">+1 Full Bar Gain</span>
+              <span class="result-target-badge" id="badgeNextBar">30% → 50% (+20.0%)</span>
+            </div>
+            <div class="result-time" id="timeNextBar">—</div>
+            <div class="result-sub">
+              <span id="deltaNextBar">1 bar = 20.0% of capacity</span>
+              <span class="ready-clock" id="readyNextBar">Ready at —</span>
+            </div>
+          </div>
+
+          <!-- 4. Time to Long-Term Storage Charge (shown when specific chemistry is chosen) -->
+          <div class="result-card" id="cardStorage" style="display: none;">
+            <div class="result-header">
+              <span class="result-title">Long-Term Storage Charge</span>
+              <span class="result-target-badge" id="badgeStorage">Target: 45%</span>
+            </div>
+            <div class="result-time" id="timeStorage">—</div>
+            <div class="result-sub">
+              <span id="deltaStorage">+15% remaining</span>
+              <span class="ready-clock" id="readyStorage">Ready at —</span>
+            </div>
+          </div>
+
+          <!-- 5. Time to Arbitrary Custom Target Charge (shown when custom target is entered) -->
+          <div class="result-card" id="cardCustomTarget" style="display: none;">
+            <div class="result-header">
+              <span class="result-title">Custom Target Charge</span>
+              <span class="result-target-badge" id="badgeCustomTarget">Target: 85%</span>
+            </div>
+            <div class="result-time" id="timeCustomTarget">—</div>
+            <div class="result-sub">
+              <span id="deltaCustomTarget">+55% remaining</span>
+              <span class="ready-clock" id="readyCustomTarget">Ready at —</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calculation Breakdown -->
+        <div class="breakdown-box">
+          <h3>Calculation Notes</h3>
+          <ul class="breakdown-list" id="breakdownList">
+            <li>Capacity: 3.00 Ah (3000 mAh)</li>
+            <li>Charge rate: 2.00 A (direct current calculation)</li>
+            <li>Curve: Linear constant rate</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         Constants & Chemistry Definitions
+         ======================================================================== */
+      const STORAGE_KEY = "battery_charge_calc_profiles_v1";
+      const CONVERSION_EFFICIENCY = 0.90; // 90% buck/boost DC-DC conversion efficiency when voltages differ
+
+      const CHEMISTRY_SPECS = {
+        "unspecified": {
+          label: "Generic / Unspecified",
+          optimalPct: 100,
+          storagePct: null,
+          note: "Generic / Unspecified: Targets a full 100% charge when no specific cell chemistry constraints are selected."
+        },
+        "li-ion": {
+          label: "Li-ion / LiPo",
+          optimalPct: 80,
+          storagePct: 45,
+          note: "Li-ion / LiPo: Capping daily charges at 80% avoids prolonged high cell voltage (~4.2V/cell). Store long-term at ~45% (40–50%)."
+        },
+        "lifepo4": {
+          label: "LiFePO4 / LFP",
+          optimalPct: 90,
+          storagePct: 50,
+          note: "LiFePO4: Tolerates higher state-of-charge well, though 90% avoids top-end voltage spikes. Store long-term at ~50%."
+        },
+        "nimh": {
+          label: "NiMH / NiCd",
+          optimalPct: 100,
+          storagePct: 40,
+          note: "NiMH / NiCd: Benefits from a full 100% charge before use to equalize cells. Store long-term at ~40% in a cool place."
+        },
+        "lead-acid": {
+          label: "Lead-Acid",
+          optimalPct: 100,
+          storagePct: 100,
+          note: "Lead-Acid (AGM / Gel / Flooded): Must be charged to and stored at 100% to prevent lead sulfate crystallization (sulfation)."
+        }
+      };
+
+      /* ========================================================================
+         DOM Element References
+         ======================================================================== */
+      const els = {
+        // Profile manager
+        profileSelect: document.getElementById("profileSelect"),
+        btnToggleSaveNew: document.getElementById("btnToggleSaveNew"),
+        btnUpdateProfile: document.getElementById("btnUpdateProfile"),
+        btnDeleteProfile: document.getElementById("btnDeleteProfile"),
+        profileStatus: document.getElementById("profileStatus"),
+        saveProfileDrawer: document.getElementById("saveProfileDrawer"),
+        newProfileName: document.getElementById("newProfileName"),
+        btnConfirmSaveProfile: document.getElementById("btnConfirmSaveProfile"),
+        btnCancelSaveProfile: document.getElementById("btnCancelSaveProfile"),
+
+        // Inputs
+        btnResetDefaults: document.getElementById("btnResetDefaults"),
+        chargerAmps: document.getElementById("chargerAmps"),
+        chargerCurrentUnit: document.getElementById("chargerCurrentUnit"),
+        batteryCapacity: document.getElementById("batteryCapacity"),
+        capacityUnit: document.getElementById("capacityUnit"),
+        numBars: document.getElementById("numBars"),
+        chargingCurve: document.getElementById("chargingCurve"),
+        currentPercent: document.getElementById("currentPercent"),
+        barStatusText: document.getElementById("barStatusText"),
+        batteryCasing: document.getElementById("batteryCasing"),
+        midScaleTick: document.getElementById("midScaleTick"),
+        chargerVoltage: document.getElementById("chargerVoltage"),
+        batteryVoltage: document.getElementById("batteryVoltage"),
+        batteryChemistry: document.getElementById("batteryChemistry"),
+        customTargetPercent: document.getElementById("customTargetPercent"),
+        chemistryNote: document.getElementById("chemistryNote"),
+
+        // Results
+        liveClockBadge: document.getElementById("liveClockBadge"),
+        validationBanner: document.getElementById("validationBanner"),
+        cardFull: document.getElementById("cardFull"),
+        timeFull: document.getElementById("timeFull"),
+        deltaFull: document.getElementById("deltaFull"),
+        readyFull: document.getElementById("readyFull"),
+
+        cardOptimal: document.getElementById("cardOptimal"),
+        badgeOptimal: document.getElementById("badgeOptimal"),
+        timeOptimal: document.getElementById("timeOptimal"),
+        deltaOptimal: document.getElementById("deltaOptimal"),
+        readyOptimal: document.getElementById("readyOptimal"),
+
+        cardNextBar: document.getElementById("cardNextBar"),
+        badgeNextBar: document.getElementById("badgeNextBar"),
+        timeNextBar: document.getElementById("timeNextBar"),
+        deltaNextBar: document.getElementById("deltaNextBar"),
+        readyNextBar: document.getElementById("readyNextBar"),
+
+        cardStorage: document.getElementById("cardStorage"),
+        badgeStorage: document.getElementById("badgeStorage"),
+        timeStorage: document.getElementById("timeStorage"),
+        deltaStorage: document.getElementById("deltaStorage"),
+        readyStorage: document.getElementById("readyStorage"),
+
+        cardCustomTarget: document.getElementById("cardCustomTarget"),
+        badgeCustomTarget: document.getElementById("badgeCustomTarget"),
+        timeCustomTarget: document.getElementById("timeCustomTarget"),
+        deltaCustomTarget: document.getElementById("deltaCustomTarget"),
+        readyCustomTarget: document.getElementById("readyCustomTarget"),
+
+        breakdownList: document.getElementById("breakdownList")
+      };
+
+      /* ========================================================================
+         Application State
+         ======================================================================== */
+      let profiles = {};
+      let statusTimeout = null;
+      let isMobileDragging = false;
+      let suppressNextBarClick = false;
+
+      /* ========================================================================
+         Charging Curve Integration Math
+         Calculates effective "time multiplier" integral from pStart% to pEnd%.
+         In a linear curve, 1% takes 1.0 unit of base time (T_base / 100).
+         ======================================================================== */
+      function integrateCurveUnits(pStart, pEnd, curveType) {
+        if (pEnd <= pStart) return 0;
+
+        // Piecewise linear multiplier function f(p) for p in [0, 100]:
+        // Returns relative inverse charge rate (1.0 = nominal full speed, 2.0 = half speed).
+        function rateMultiplier(p) {
+          if (curveType === "cc-cv") {
+            // 0% to 80%: Constant Current at 1.0x
+            // 80% to 100%: Constant Voltage taper linearly slowing from 1.0x to 3.0x (avg 2.0x)
+            if (p <= 80) return 1.0;
+            return 1.0 + ((p - 80) / 20) * 2.0;
+          }
+          if (curveType === "multistage") {
+            // 0% to 75%: Bulk phase at 1.0x
+            // 75% to 90%: Absorption phase slowing from 1.2x to 2.0x
+            // 90% to 100%: Trickle phase slowing from 2.2x to 3.4x
+            if (p <= 75) return 1.0;
+            if (p <= 90) return 1.2 + ((p - 75) / 15) * 0.8;
+            return 2.2 + ((p - 90) / 10) * 1.2;
+          }
+          // Default: "linear"
+          return 1.0;
+        }
+
+        // Numerical integration via trapezoidal rule with 0.25% step resolution
+        const steps = Math.max(1, Math.ceil((pEnd - pStart) / 0.25));
+        const dp = (pEnd - pStart) / steps;
+        let area = 0;
+
+        for (let i = 0; i < steps; i++) {
+          const p0 = pStart + i * dp;
+          const p1 = p0 + dp;
+          area += 0.5 * (rateMultiplier(p0) + rateMultiplier(p1)) * dp;
+        }
+
+        return area; // In "percent-equivalents" (0 to 100+ scale)
+      }
+
+      /* ========================================================================
+         Formatting Helpers
+         ======================================================================== */
+      function formatDuration(hours) {
+        if (!isFinite(hours) || hours < 0) return "—";
+        if (hours === 0) return "Fully charged";
+
+        const totalMinutes = Math.round(hours * 60);
+        if (totalMinutes < 1) {
+          const secs = Math.max(1, Math.round(hours * 3600));
+          return `${secs}s`;
+        }
+
+        const h = Math.floor(totalMinutes / 60);
+        const m = totalMinutes % 60;
+
+        if (h === 0) return `${m}m`;
+        if (m === 0) return `${h}h 0m`;
+        return `${h}h ${m}m`;
+      }
+
+      function formatReadyTime(hoursToAdd) {
+        if (!isFinite(hoursToAdd) || hoursToAdd < 0) return "Ready at —";
+        if (hoursToAdd === 0) return "Already reached";
+
+        const now = new Date();
+        const target = new Date(now.getTime() + hoursToAdd * 3600 * 1000);
+        const timeStr = target.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+        // Check if target falls on a subsequent day
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfTargetDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+        const dayDiff = Math.round((startOfTargetDay - startOfToday) / 86400000);
+
+        if (dayDiff === 0) return `Ready at ${timeStr}`;
+        if (dayDiff === 1) return `Ready tomorrow, ${timeStr}`;
+        return `Ready in ${dayDiff}d, ${timeStr}`;
+      }
+
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      /* ========================================================================
+         Interactive Battery Bars Rendering & Interaction
+         ======================================================================== */
+      function getSanitizedBarCount() {
+        const raw = parseInt(els.numBars.value, 10);
+        if (isNaN(raw) || raw < 2) return 5;
+        return clamp(raw, 2, 20);
+      }
+
+      function getSanitizedPercent() {
+        const raw = parseFloat(els.currentPercent.value);
+        if (isNaN(raw)) return 0;
+        return clamp(raw, 0, 100);
+      }
+
+      function renderBatteryBars() {
+        const barCount = getSanitizedBarCount();
+        const pct = getSanitizedPercent();
+        const pctPerBar = 100 / barCount;
+
+        // Determine bar fill color based on overall percentage
+        let fillColor = "var(--bar-fill)";
+        if (pct <= 20) {
+          fillColor = "var(--bar-fill-low)";
+        } else if (pct <= 45) {
+          fillColor = "var(--bar-fill-mid)";
+        }
+
+        // Rebuild bars only if bar count changed
+        if (els.batteryCasing.children.length !== barCount) {
+          els.batteryCasing.innerHTML = "";
+          for (let i = 1; i <= barCount; i++) {
+            const barEl = document.createElement("div");
+            barEl.className = "battery-bar";
+            barEl.setAttribute("role", "button");
+            barEl.setAttribute("tabindex", "0");
+            barEl.dataset.barIndex = String(i);
+
+            const fillEl = document.createElement("div");
+            fillEl.className = "battery-bar-fill";
+
+            const labelEl = document.createElement("span");
+            labelEl.className = "battery-bar-label";
+            if (barCount <= 10) {
+              labelEl.textContent = String(i);
+            }
+
+            barEl.appendChild(fillEl);
+            barEl.appendChild(labelEl);
+
+            // Click handler: set charge to this bar's top percentage (toggle to 0% if clicking bar 1 when already at bar 1)
+            barEl.addEventListener("click", () => handleBarSelect(i, barCount));
+            barEl.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleBarSelect(i, barCount);
+              }
+            });
+
+            els.batteryCasing.appendChild(barEl);
+          }
+        }
+
+        // Update fill widths & accessible labels
+        Array.from(els.batteryCasing.children).forEach((barEl, idx) => {
+          const barNumber = idx + 1;
+          const barMinPct = idx * pctPerBar;
+          const barMaxPct = barNumber * pctPerBar;
+          const fillRatio = clamp((pct - barMinPct) / pctPerBar, 0, 1);
+
+          const fillEl = barEl.firstElementChild;
+          fillEl.style.width = `${(fillRatio * 100).toFixed(1)}%`;
+          fillEl.style.backgroundColor = fillColor;
+
+          const roundedTarget = Math.round(barMaxPct);
+          barEl.setAttribute("aria-label", `Set charge to ${barNumber} of ${barCount} bars (${roundedTarget}%)`);
+          barEl.title = `Click to set ${roundedTarget}% (${barNumber}/${barCount} bars)`;
+        });
+
+        // Update textual bar readout
+        const exactBars = (pct / 100) * barCount;
+        const formattedBars = Number.isInteger(exactBars) ? exactBars : exactBars.toFixed(1);
+        els.barStatusText.textContent = `${formattedBars} / ${barCount} bars (${Math.round(pctPerBar)}% per bar)`;
+      }
+
+      function handleBarSelect(barIndex, barCount) {
+        if (suppressNextBarClick) {
+          suppressNextBarClick = false;
+          return;
+        }
+
+        const pctPerBar = 100 / barCount;
+        const targetPct = Math.round(barIndex * pctPerBar);
+        const currentPct = getSanitizedPercent();
+
+        // Convenient toggle: clicking bar 1 when already at 1 bar sets battery to 0%
+        if (barIndex === 1 && Math.abs(currentPct - targetPct) < 0.5) {
+          els.currentPercent.value = "0";
+        } else {
+          els.currentPercent.value = String(targetPct);
+        }
+
+        recalculate();
+      }
+
+      /* ========================================================================
+         Mobile-Only Touch Dragging Across Battery Scale
+         ======================================================================== */
+      function isMobileDragContext(event) {
+        const isSmallViewport = window.matchMedia("(max-width: 767px)").matches;
+        const isTouchEvent = Boolean(event && event.touches && event.touches.length > 0);
+        const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+        return isSmallViewport && (isTouchEvent || isCoarsePointer);
+      }
+
+      function updatePercentFromTouchX(clientX) {
+        const rect = els.batteryCasing.getBoundingClientRect();
+        if (!rect.width || rect.width <= 0) return;
+
+        const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+        const barCount = getSanitizedBarCount();
+        // Snap smoothly to nearest bar step for intuitive mobile scrubbing
+        const snappedPct = Math.round(ratio * barCount * (100 / barCount));
+        const clampedPct = clamp(snappedPct, 0, 100);
+
+        if (String(clampedPct) !== els.currentPercent.value) {
+          els.currentPercent.value = String(clampedPct);
+          recalculate();
+        }
+      }
+
+      /* ========================================================================
+         Core Calculation Engine
+         ======================================================================== */
+      function recalculate() {
+        renderBatteryBars();
+
+        const ampsRaw = parseFloat(els.chargerAmps.value);
+        const currentUnit = els.chargerCurrentUnit.value;
+        const capRaw = parseFloat(els.batteryCapacity.value);
+        const capUnit = els.capacityUnit.value;
+        const barCount = getSanitizedBarCount();
+        const currentPct = getSanitizedPercent();
+        const curveType = els.chargingCurve.value;
+
+        const vCharger = parseFloat(els.chargerVoltage.value);
+        const vBatt = parseFloat(els.batteryVoltage.value);
+        const hasVCharger = !isNaN(vCharger) && vCharger > 0;
+        const hasVBatt = !isNaN(vBatt) && vBatt > 0;
+
+        const chemKey = els.batteryChemistry.value;
+        const chemSpec = CHEMISTRY_SPECS[chemKey] || CHEMISTRY_SPECS.unspecified;
+        els.chemistryNote.textContent = chemSpec.note;
+
+        // Validate mandatory inputs
+        const isValid = !isNaN(ampsRaw) && ampsRaw > 0 && !isNaN(capRaw) && capRaw > 0;
+        els.validationBanner.classList.toggle("visible", !isValid);
+
+        if (!isValid) {
+          els.timeFull.textContent = "—";
+          els.timeOptimal.textContent = "—";
+          els.timeNextBar.textContent = "—";
+          els.timeStorage.textContent = "—";
+          els.timeCustomTarget.textContent = "—";
+          els.readyFull.textContent = "Ready at —";
+          els.readyOptimal.textContent = "Ready at —";
+          els.readyNextBar.textContent = "Ready at —";
+          els.readyStorage.textContent = "Ready at —";
+          els.readyCustomTarget.textContent = "Ready at —";
+          return;
+        }
+
+        // Normalize current to Amps and capacity to Ah
+        const amps = currentUnit === "mA" ? ampsRaw / 1000 : ampsRaw;
+        const capacityAh = capUnit === "mAh" ? capRaw / 1000 : capRaw;
+        const ampsDisplay = currentUnit === "mA"
+          ? `${amps.toFixed(3).replace(/\.?0+$/, "")} A (${Math.round(ampsRaw)} mA)`
+          : `${amps.toFixed(2)} A`;
+
+        // Determine Base 0-100% Linear Charge Time (in hours) & Effective Rate
+        let baseFullHours = 0;
+        const breakdownItems = [];
+
+        if (hasVCharger && hasVBatt) {
+          // Power-based calculation (Watts vs Watt-hours)
+          const chargerWatts = vCharger * amps;
+          const batteryWh = vBatt * capacityAh;
+          // Apply DC-DC conversion efficiency if voltages differ
+          const voltagesDiffer = Math.abs(vCharger - vBatt) > 0.05;
+          const efficiency = voltagesDiffer ? CONVERSION_EFFICIENCY : 1.0;
+          const effectiveWatts = chargerWatts * efficiency;
+
+          baseFullHours = batteryWh / effectiveWatts;
+
+          breakdownItems.push(`Battery energy: ${batteryWh.toFixed(2)} Wh (${capacityAh.toFixed(2)} Ah @ ${vBatt}V)`);
+          if (voltagesDiffer) {
+            breakdownItems.push(
+              `Charger power: ${chargerWatts.toFixed(2)} W (${vCharger}V × ${ampsDisplay}) → ${effectiveWatts.toFixed(2)} W effective (~90% conversion efficiency)`
+            );
+          } else {
+            breakdownItems.push(`Charger power: ${chargerWatts.toFixed(2)} W (${vCharger}V × ${ampsDisplay}, matched voltage)`);
+          }
+        } else {
+          // Direct current-based calculation (Ah / A)
+          baseFullHours = capacityAh / amps;
+          breakdownItems.push(`Battery capacity: ${capacityAh.toFixed(2)} Ah (${Math.round(capacityAh * 1000)} mAh)`);
+          if (hasVCharger || hasVBatt) {
+            breakdownItems.push(`Charge rate: ${ampsDisplay} (enter both charger & battery voltages to calculate via Watts)`);
+          } else {
+            breakdownItems.push(`Charge rate: ${ampsDisplay} (direct Ah ÷ A calculation)`);
+          }
+        }
+
+        // Curve description for breakdown
+        const curveNames = {
+          "linear": "Linear (constant rate from 0% to 100%)",
+          "cc-cv": "CC-CV (constant current to 80%, tapering voltage phase 80%–100%)",
+          "multistage": "Multi-Stage (bulk 0–75%, absorption 75–90%, trickle 90–100%)"
+        };
+        breakdownItems.push(`Charging curve: ${curveNames[curveType]}`);
+
+        // Helper to compute hours between two percentages using the selected curve
+        function hoursBetween(pStart, pEnd) {
+          if (pEnd <= pStart) return 0;
+          const units = integrateCurveUnits(pStart, pEnd, curveType);
+          return baseFullHours * (units / 100);
+        }
+
+        const fmtPct = (val) => Number(val.toFixed(1)).toString();
+
+        // 1. Time to +1 Whole Full Bar (+barSize%)
+        const pctPerBar = 100 / barCount;
+        const oneBarTargetPct = Math.min(100, currentPct + pctPerBar);
+        const actualGainPct = Math.max(0, oneBarTargetPct - currentPct);
+        const hoursForWholeBar = hoursBetween(currentPct, oneBarTargetPct);
+        const isCappedAtFull = currentPct < 100 && (currentPct + pctPerBar) > 100.0001;
+
+        if (currentPct >= 100) {
+          els.badgeNextBar.textContent = "100% (Max)";
+          els.timeNextBar.textContent = "Fully charged";
+          els.deltaNextBar.textContent = `1 full bar = ${fmtPct(pctPerBar)}% of capacity`;
+          els.readyNextBar.textContent = "Already full";
+          els.cardNextBar.classList.add("complete");
+        } else {
+          const spanBadge = isCappedAtFull
+            ? `${fmtPct(currentPct)}% → 100% (+${fmtPct(actualGainPct)}%, capped at full)`
+            : `${fmtPct(currentPct)}% → ${fmtPct(oneBarTargetPct)}% (+${fmtPct(actualGainPct)}%)`;
+          els.badgeNextBar.textContent = spanBadge;
+          els.timeNextBar.textContent = formatDuration(hoursForWholeBar);
+          els.deltaNextBar.textContent = `1 full bar = ${fmtPct(pctPerBar)}% of capacity`;
+          els.readyNextBar.textContent = formatReadyTime(hoursForWholeBar);
+          els.cardNextBar.classList.remove("complete");
+        }
+
+        // 2. Time to Optimal Charge
+        const optPct = chemSpec.optimalPct;
+        const hoursToOpt = hoursBetween(currentPct, optPct);
+        const remOptPct = Math.max(0, optPct - currentPct);
+        els.badgeOptimal.textContent = `Target: ${optPct}%`;
+        if (currentPct >= optPct) {
+          els.timeOptimal.textContent = currentPct >= 100 ? "Fully charged" : "Optimal reached";
+          els.deltaOptimal.textContent = currentPct === optPct
+            ? `Already at ${optPct}% optimal`
+            : `Already above ${optPct}% optimal`;
+          els.readyOptimal.textContent = "Already reached";
+          els.cardOptimal.classList.add("complete");
+        } else {
+          els.timeOptimal.textContent = formatDuration(hoursToOpt);
+          els.deltaOptimal.textContent = `+${fmtPct(remOptPct)}% remaining`;
+          els.readyOptimal.textContent = formatReadyTime(hoursToOpt);
+          els.cardOptimal.classList.remove("complete");
+        }
+
+        // 3. Time to 100% Full Charge
+        const hoursToFull = hoursBetween(currentPct, 100);
+        const remFullPct = Math.max(0, 100 - currentPct);
+        els.timeFull.textContent = formatDuration(hoursToFull);
+        els.deltaFull.textContent = remFullPct === 0 ? "Battery is at 100%" : `+${fmtPct(remFullPct)}% remaining`;
+        els.readyFull.textContent = formatReadyTime(hoursToFull);
+        els.cardFull.classList.toggle("complete", remFullPct === 0);
+
+        // 4. Time to Long-Term Storage Charge (visible when a specific chemistry is given)
+        if (chemSpec.storagePct !== null) {
+          const storagePct = chemSpec.storagePct;
+          const hoursToStorage = hoursBetween(currentPct, storagePct);
+          const remStoragePct = Math.max(0, storagePct - currentPct);
+
+          els.cardStorage.style.display = "block";
+          els.badgeStorage.textContent = `Target: ${storagePct}%`;
+
+          if (currentPct >= storagePct) {
+            els.timeStorage.textContent = currentPct === storagePct ? "Storage level reached" : "Above storage level";
+            els.deltaStorage.textContent = currentPct === storagePct
+              ? `Ready for long-term storage (${storagePct}%)`
+              : `Discharge ~${fmtPct(currentPct - storagePct)}% before long-term storage`;
+            els.readyStorage.textContent = currentPct === storagePct ? "Ready to store" : "No charging needed";
+            els.cardStorage.classList.add("complete");
+          } else {
+            els.timeStorage.textContent = formatDuration(hoursToStorage);
+            els.deltaStorage.textContent = `+${fmtPct(remStoragePct)}% remaining for storage`;
+            els.readyStorage.textContent = formatReadyTime(hoursToStorage);
+            els.cardStorage.classList.remove("complete");
+          }
+        } else {
+          els.cardStorage.style.display = "none";
+        }
+
+        // 5. Time to Arbitrary Custom Target Charge (visible when a valid 0–100% target is entered)
+        const rawCustomTarget = els.customTargetPercent.value.trim();
+        const parsedCustomTarget = parseFloat(rawCustomTarget);
+        if (rawCustomTarget !== "" && !isNaN(parsedCustomTarget)) {
+          const customTargetPct = clamp(parsedCustomTarget, 0, 100);
+          const hoursToCustom = hoursBetween(currentPct, customTargetPct);
+          const remCustomPct = Math.max(0, customTargetPct - currentPct);
+
+          els.cardCustomTarget.style.display = "block";
+          els.badgeCustomTarget.textContent = `Target: ${fmtPct(customTargetPct)}%`;
+
+          if (currentPct >= customTargetPct) {
+            els.timeCustomTarget.textContent = currentPct === customTargetPct ? "Target reached" : "Above target";
+            els.deltaCustomTarget.textContent = currentPct === customTargetPct
+              ? `Already at ${fmtPct(customTargetPct)}% target`
+              : `Already ${fmtPct(currentPct - customTargetPct)}% above target`;
+            els.readyCustomTarget.textContent = "Already reached";
+            els.cardCustomTarget.classList.add("complete");
+          } else {
+            els.timeCustomTarget.textContent = formatDuration(hoursToCustom);
+            els.deltaCustomTarget.textContent = `+${fmtPct(remCustomPct)}% remaining`;
+            els.readyCustomTarget.textContent = formatReadyTime(hoursToCustom);
+            els.cardCustomTarget.classList.remove("complete");
+          }
+        } else {
+          els.cardCustomTarget.style.display = "none";
+        }
+
+        // Render Breakdown List
+        els.breakdownList.innerHTML = breakdownItems
+          .map((item) => `<li>${item}</li>`)
+          .join("");
+      }
+
+      /* ========================================================================
+         LocalStorage Profile Management
+         Saves all parameters EXCEPT current charge level.
+         ======================================================================== */
+      function loadProfilesFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          profiles = raw ? JSON.parse(raw) : {};
+          if (typeof profiles !== "object" || profiles === null) {
+            profiles = {};
+          }
+        } catch (err) {
+          profiles = {};
+        }
+        renderProfileDropdown();
+      }
+
+      function saveProfilesToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));
+          return true;
+        } catch (err) {
+          showProfileStatus("Unable to access localStorage.", true);
+          return false;
+        }
+      }
+
+      function renderProfileDropdown(selectedName = "") {
+        const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
+        els.profileSelect.innerHTML = `<option value="">— Custom / Unsaved —</option>`;
+
+        names.forEach((name) => {
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = name;
+          els.profileSelect.appendChild(opt);
+        });
+
+        if (selectedName && profiles[selectedName]) {
+          els.profileSelect.value = selectedName;
+        } else {
+          els.profileSelect.value = "";
+        }
+
+        updateProfileActionButtons();
+      }
+
+      function updateProfileActionButtons() {
+        const hasSelection = Boolean(els.profileSelect.value && profiles[els.profileSelect.value]);
+        els.btnUpdateProfile.disabled = !hasSelection;
+        els.btnDeleteProfile.disabled = !hasSelection;
+      }
+
+      function showProfileStatus(msg, isError = false) {
+        els.profileStatus.textContent = msg;
+        els.profileStatus.classList.toggle("error", isError);
+        if (statusTimeout) clearTimeout(statusTimeout);
+        statusTimeout = setTimeout(() => {
+          els.profileStatus.textContent = "";
+        }, 3500);
+      }
+
+      function captureCurrentConfig() {
+        // Explicitly excludes currentPercent!
+        return {
+          chargerAmps: els.chargerAmps.value,
+          chargerCurrentUnit: els.chargerCurrentUnit.value,
+          batteryCapacity: els.batteryCapacity.value,
+          capacityUnit: els.capacityUnit.value,
+          numBars: els.numBars.value,
+          chargingCurve: els.chargingCurve.value,
+          chargerVoltage: els.chargerVoltage.value,
+          batteryVoltage: els.batteryVoltage.value,
+          batteryChemistry: els.batteryChemistry.value,
+          customTargetPercent: els.customTargetPercent.value
+        };
+      }
+
+      function applyProfileConfig(config) {
+        if (!config) return;
+        // Restores all saved device/charger inputs while preserving currentPercent untouched
+        if (config.chargerAmps !== undefined) els.chargerAmps.value = config.chargerAmps;
+        els.chargerCurrentUnit.value = config.chargerCurrentUnit !== undefined ? config.chargerCurrentUnit : "A";
+        if (config.batteryCapacity !== undefined) els.batteryCapacity.value = config.batteryCapacity;
+        if (config.capacityUnit !== undefined) els.capacityUnit.value = config.capacityUnit;
+        if (config.numBars !== undefined) els.numBars.value = config.numBars;
+        if (config.chargingCurve !== undefined) els.chargingCurve.value = config.chargingCurve;
+        els.chargerVoltage.value = config.chargerVoltage !== undefined ? config.chargerVoltage : "";
+        els.batteryVoltage.value = config.batteryVoltage !== undefined ? config.batteryVoltage : "";
+        if (config.batteryChemistry !== undefined) els.batteryChemistry.value = config.batteryChemistry;
+        els.customTargetPercent.value = config.customTargetPercent !== undefined ? config.customTargetPercent : "";
+
+        recalculate();
+      }
+
+      function openSaveDrawer() {
+        els.saveProfileDrawer.classList.add("open");
+        els.newProfileName.value = "";
+        els.newProfileName.focus();
+      }
+
+      function closeSaveDrawer() {
+        els.saveProfileDrawer.classList.remove("open");
+        els.newProfileName.value = "";
+      }
+
+      function handleSaveNewProfile() {
+        const name = els.newProfileName.value.trim();
+        if (!name) {
+          showProfileStatus("Enter a profile name first.", true);
+          els.newProfileName.focus();
+          return;
+        }
+
+        profiles[name] = captureCurrentConfig();
+        if (saveProfilesToStorage()) {
+          closeSaveDrawer();
+          renderProfileDropdown(name);
+          showProfileStatus(`Saved "${name}"`);
+        }
+      }
+
+      function handleUpdateSelectedProfile() {
+        const selected = els.profileSelect.value;
+        if (!selected || !profiles[selected]) return;
+
+        profiles[selected] = captureCurrentConfig();
+        if (saveProfilesToStorage()) {
+          showProfileStatus(`Updated "${selected}"`);
+        }
+      }
+
+      function handleDeleteSelectedProfile() {
+        const selected = els.profileSelect.value;
+        if (!selected || !profiles[selected]) return;
+
+        delete profiles[selected];
+        if (saveProfilesToStorage()) {
+          renderProfileDropdown("");
+          showProfileStatus(`Deleted "${selected}"`);
+        }
+      }
+
+      function resetToDefaults() {
+        els.profileSelect.value = "";
+        updateProfileActionButtons();
+        els.chargerAmps.value = "2.0";
+        els.chargerCurrentUnit.value = "A";
+        els.batteryCapacity.value = "3000";
+        els.capacityUnit.value = "mAh";
+        els.numBars.value = "5";
+        els.chargingCurve.value = "linear";
+        els.currentPercent.value = "30";
+        els.chargerVoltage.value = "";
+        els.batteryVoltage.value = "";
+        els.batteryChemistry.value = "unspecified";
+        els.customTargetPercent.value = "";
+        recalculate();
+        showProfileStatus("Reset to defaults");
+      }
+
+      /* ========================================================================
+         Live Clock Badge Updater
+         ======================================================================== */
+      function updateLiveClock() {
+        const now = new Date();
+        els.liveClockBadge.textContent = `Now: ${now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+      }
+
+      /* ========================================================================
+         Event Listeners & Initialization
+         ======================================================================== */
+      function bindEvents() {
+        const inputElements = [
+          els.chargerAmps,
+          els.chargerCurrentUnit,
+          els.batteryCapacity,
+          els.capacityUnit,
+          els.numBars,
+          els.chargingCurve,
+          els.currentPercent,
+          els.chargerVoltage,
+          els.batteryVoltage,
+          els.batteryChemistry,
+          els.customTargetPercent
+        ];
+
+        inputElements.forEach((el) => {
+          el.addEventListener("input", recalculate);
+          el.addEventListener("change", recalculate);
+        });
+
+        // Clamp percentage smoothly on blur
+        els.currentPercent.addEventListener("blur", () => {
+          els.currentPercent.value = String(getSanitizedPercent());
+          recalculate();
+        });
+
+        // Clamp custom target percentage smoothly on blur if populated
+        els.customTargetPercent.addEventListener("blur", () => {
+          const raw = els.customTargetPercent.value.trim();
+          if (raw !== "" && !isNaN(parseFloat(raw))) {
+            els.customTargetPercent.value = String(clamp(parseFloat(raw), 0, 100));
+            recalculate();
+          }
+        });
+
+        // Clamp bar count smoothly on blur
+        els.numBars.addEventListener("blur", () => {
+          els.numBars.value = String(getSanitizedBarCount());
+          recalculate();
+        });
+
+        // Profile controls
+        els.profileSelect.addEventListener("change", () => {
+          const selected = els.profileSelect.value;
+          updateProfileActionButtons();
+          if (selected && profiles[selected]) {
+            applyProfileConfig(profiles[selected]);
+            showProfileStatus(`Loaded "${selected}"`);
+          }
+        });
+
+        els.btnToggleSaveNew.addEventListener("click", () => {
+          if (els.saveProfileDrawer.classList.contains("open")) {
+            closeSaveDrawer();
+          } else {
+            openSaveDrawer();
+          }
+        });
+
+        els.btnConfirmSaveProfile.addEventListener("click", handleSaveNewProfile);
+        els.btnCancelSaveProfile.addEventListener("click", closeSaveDrawer);
+        els.newProfileName.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleSaveNewProfile();
+          } else if (e.key === "Escape") {
+            closeSaveDrawer();
+          }
+        });
+
+        els.btnUpdateProfile.addEventListener("click", handleUpdateSelectedProfile);
+        els.btnDeleteProfile.addEventListener("click", handleDeleteSelectedProfile);
+        els.btnResetDefaults.addEventListener("click", resetToDefaults);
+
+        // Mobile-only touch drag support across the battery scale
+        let dragStartX = 0;
+        let movedDuringDrag = false;
+
+        els.batteryCasing.addEventListener("touchstart", (e) => {
+          if (!isMobileDragContext(e)) return;
+          const touch = e.touches[0];
+          if (!touch) return;
+          isMobileDragging = true;
+          movedDuringDrag = false;
+          dragStartX = touch.clientX;
+          updatePercentFromTouchX(touch.clientX);
+        }, { passive: true });
+
+        els.batteryCasing.addEventListener("touchmove", (e) => {
+          if (!isMobileDragging || !isMobileDragContext(e)) return;
+          const touch = e.touches[0];
+          if (!touch) return;
+          if (Math.abs(touch.clientX - dragStartX) > 6) {
+            movedDuringDrag = true;
+          }
+          if (e.cancelable) {
+            e.preventDefault();
+          }
+          updatePercentFromTouchX(touch.clientX);
+        }, { passive: false });
+
+        const finishMobileDrag = () => {
+          if (!isMobileDragging) return;
+          isMobileDragging = false;
+          if (movedDuringDrag) {
+            suppressNextBarClick = true;
+            setTimeout(() => {
+              suppressNextBarClick = false;
+            }, 0);
+          }
+          movedDuringDrag = false;
+        };
+
+        els.batteryCasing.addEventListener("touchend", finishMobileDrag, { passive: true });
+        els.batteryCasing.addEventListener("touchcancel", finishMobileDrag, { passive: true });
+      }
+
+      // Initialize app
+      loadProfilesFromStorage();
+      bindEvents();
+      updateLiveClock();
+      recalculate();
+      setInterval(() => {
+        updateLiveClock();
+        recalculate();
+      }, 30000);
+    })();
+  </script>
+</body>
+</html>
